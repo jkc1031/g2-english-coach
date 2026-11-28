@@ -569,6 +569,16 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     setStatus("말씀해 주세요… (PC 브라우저 마이크)");
   }
 
+  window.addEventListener("g2-status", (e) => {
+    const d = String(e.detail || "");
+    if (d === "ready") {
+      setStatus("이븐 G2 연결 완료. 안경 화면에 문장을 보냅니다.");
+      pushSentenceToGlasses();
+    } else {
+      setStatus("이븐 G2 자동 연결 실패(" + d.slice(5) + "). 'G2 화면 연결' 버튼을 눌러 다시 시도하세요.");
+    }
+  });
+
   $("btnG2Connect").onclick = async () => {
     if (!window.G2) { setStatus("이븐 SDK를 불러오지 못했습니다. 인터넷 연결을 확인하세요."); return; }
     try {
@@ -738,10 +748,28 @@ async function connect() {
   return bridge;
 }
 
-async function show(text, force = false) {
+// 전송은 150ms 간격으로 묶고, 마지막 값만 보냅니다 (BLE 과부하 방지, 참고 코드와 동일)
+let pendingText = null, sending = false, lastSentAt = 0;
+function show(text, force = false) {
   if (!bridge) return;
   if (!force && text === lastShown) return;
   lastShown = text;
+  pendingText = text;
+  flushShow();
+}
+async function flushShow() {
+  if (sending || pendingText === null) return;
+  const wait = 150 - (Date.now() - lastSentAt);
+  if (wait > 0) { setTimeout(flushShow, wait); return; }
+  const text = pendingText;
+  pendingText = null;
+  sending = true;
+  await sendText(text);
+  lastSentAt = Date.now();
+  sending = false;
+  if (pendingText !== null) flushShow();
+}
+async function sendText(text) {
   const plain = { containerID: 1, containerName: "live_sub", contentOffset: 0, contentLength: text.length, content: text };
   try {
     if (typeof bridge.textContainerUpgrade === "function") {
@@ -810,6 +838,17 @@ async function stopListening() {
   if (speaking) finish();
   try { await bridge.audioControl(false); } catch (e) { console.warn("audioControl(false) 실패:", e); }
 }
+
+// 페이지가 열리면 자동 연결 (참고 코드와 동일: QR로 열면 바로 안경 화면 준비)
+(async () => {
+  try {
+    await connect();
+    window.dispatchEvent(new CustomEvent("g2-status", { detail: "ready" }));
+  } catch (e) {
+    console.warn("이븐 SDK 자동 연결 실패:", e);
+    window.dispatchEvent(new CustomEvent("g2-status", { detail: "fail:" + (e && e.message ? e.message : e) }));
+  }
+})();
 
 window.G2 = {
   connect: async () => { await connect(); return true; },
