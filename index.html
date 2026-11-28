@@ -95,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.4</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.5</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -722,7 +722,7 @@ let segMs = 0, speaking = false, silentMs = 0;
 let lastShown = "";
 
 function makePayload(content) {
-  const prop = { containerID: 1, containerName: "live_sub", xPosition: 40, yPosition: 150, width: 560, height: 190, content, isEventCapture: 1 };
+  const prop = { containerID: 1, containerName: "live_sub", xPosition: 0, yPosition: 0, width: 576, height: 288, content, isEventCapture: 1 };
   const textObj = typeof EvenSDK.TextContainerProperty === "function" ? new EvenSDK.TextContainerProperty(prop) : prop;
   return typeof EvenSDK.CreateStartUpPageContainer === "function"
     ? new EvenSDK.CreateStartUpPageContainer({ containerTotalNum: 1, textObject: [textObj] })
