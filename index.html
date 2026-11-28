@@ -95,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.8</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.9</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -626,12 +626,30 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     $("btnListen").textContent = `🔊 듣기모드 ${listenOn ? "ON" : "OFF"}`;
     $("btnListen").classList.toggle("primary", listenOn);
   }
+  const speechOk = () => "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+  // 일부 브라우저/앱 웹뷰는 사용자 터치 뒤에만 음성 재생을 허용함 → 버튼 누를 때 한 번 '열어' 둔다
+  function unlockSpeech() {
+    if (!speechOk()) return false;
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0; u.lang = "en-US";
+    speechSynthesis.speak(u);
+    return true;
+  }
   function speakEnglish(texts) {
-    if (!listenOn || !("speechSynthesis" in window)) return;
+    if (!listenOn) return;
+    if (!speechOk()) { setStatus("이 화면(기기/앱)은 음성 출력을 지원하지 않습니다."); return; }
     speechSynthesis.cancel();
+    const en = speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
     texts.filter(Boolean).forEach(text => {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "en-US"; u.rate = 0.95;
+      u.lang = "en-US"; u.rate = 0.95; u.volume = 1;
+      if (en) u.voice = en;
+      u.onerror = e => {
+        if (e.error === "canceled" || e.error === "interrupted") return;
+        setStatus(e.error === "not-allowed"
+          ? "브라우저/앱이 자동 음성 재생을 막았습니다. 🔊 듣기모드 버튼을 다시 눌러 주세요."
+          : `음성 출력 오류(${e.error || "알 수 없음"}). 기기 소리와 이어폰 연결을 확인하세요.`);
+      };
       speechSynthesis.speak(u);
     });
   }
@@ -645,10 +663,13 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     localStorage.setItem("g2ec_listen", listenOn ? "on" : "off");
     paintListen();
     if (listenOn) {
+      if (!unlockSpeech()) { setStatus("이 화면(기기/앱)은 음성 출력을 지원하지 않습니다."); return; }
+      setStatus("듣기모드 ON · 영어 문장을 소리로 출력합니다.");
       const t = activeTopic();
       if (t && t.sentences.length) speakSentence(t.sentences[cursor]);
-    } else if ("speechSynthesis" in window) {
+    } else if (speechOk()) {
       speechSynthesis.cancel();
+      setStatus("듣기모드 OFF");
     }
   };
   paintListen();
