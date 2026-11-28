@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach (초안 2)</title>
+<title>G2 English Coach</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -70,7 +70,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="color:var(--sub);font-weight:400">· 초안 2</span></h1>
+  <h1>G2 English Coach</h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API 키 넣기</button>
 </header>
 
@@ -95,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.2</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.4</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -454,7 +454,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
 
   // ---------- 이븐 G2 화면 / 이븐 mic 연결 ----------
-  const clip = (s, n) => { s = String(s || "-"); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+  const clip = (s, n) => String(s || "-");   // 글자 수 제한 없음 (n은 무시)
   function glassesSentenceText(t, s, idx) {
     return [
       `[${t.name} · ${t.level} ${idx + 1}/${t.sentences.length}]`,
