@@ -463,7 +463,8 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       clip(s.en, 60),
       clip(s.ko, 40),
       "문법: " + clip(s.grammar, 44),
-      "숙어: " + clip(s.idiom, 44)
+      "숙어: " + clip(s.idiom, 44),
+      ...(s.similar && s.similar.length ? ["유사: " + clip(s.similar[0], 44)] : [])
     ].join("\n");
   }
   function translationText(r, original) {
@@ -472,7 +473,8 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       clip(r.en || original, 60),
       clip(r.ko || original, 40),
       "문법: " + clip(r.grammar, 44),
-      "숙어: " + clip(r.idiom, 44)
+      "숙어: " + clip(r.idiom, 44),
+      ...(r.similar && r.similar.length ? ["유사: " + clip(r.similar[0], 44)] : [])
     ].join("\n");
   }
   function pushSentenceToGlasses() {
