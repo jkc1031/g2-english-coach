@@ -95,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.16</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.18</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -203,7 +203,6 @@
     keys: Array.isArray(settings.keys) ? settings.keys.filter(Boolean) : (settings.apiKey ? [settings.apiKey] : []),
     model: settings.model || "gemini-3.5-flash-lite"
   };
-  let keyCursor = 0;
   let busy = false;
   let cursor = 0;            // 현재 G2 화면에 보이는 문장 번호 (저장하지 않음)
 
@@ -360,32 +359,62 @@
     setStatus("API 키 등록이 필요합니다. ⚙ 설정 · API 키 넣기에서 Gemini API 키를 등록해 주세요.");
     openSettings(true);
   }
-  async function callModel(prompt, extraParts = []) {
+  // ---------- API 키 순환 (라운드로빈 + 429 쿨다운) ----------
+  const KEY_COOLDOWN_MS = 60000;          // 429 받은 키는 60초 동안 제외
+  const keyCooldownUntil = new Map();     // 키 → 쿨다운 해제 시각
+  let keyRR = 0;                          // 라운드로빈 순번
+  // 요청마다 등록된 키를 차례로 고르고, 마지막 다음엔 첫 번째로 돌아감. 쿨다운 키는 건너뜀.
+  function getNextApiKey() {
     const keys = settings.keys || [];
     if (!keys.length) return null;
+    const now = Date.now();
+    const ready = keys.filter(k => (keyCooldownUntil.get(k) || 0) <= now);
+    const pool = ready.length ? ready : keys;   // 전부 쿨다운이면 전체 키 사용
+    const key = pool[keyRR % pool.length];
+    keyRR++;
+    return key;
+  }
+  // 키 순환 요청: 실패(429 포함)하면 다음 키로 자동 전환, 429는 해당 키 쿨다운
+  async function fetchWithKeyFailover(makeUrl, body) {
+    const keys = settings.keys || [];
+    if (!keys.length) throw new Error("API 키 등록이 필요합니다. ⚙ 설정에서 키를 등록해 주세요.");
     let lastErr = "";
+    const tried = new Set();
     for (let n = 0; n < keys.length; n++) {
-      const idx = (keyCursor + n) % keys.length;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent?key=${encodeURIComponent(keys[idx])}`;
+      const key = getNextApiKey();
+      if (tried.has(key)) continue;
+      tried.add(key);
+      const label = `키 #${keys.indexOf(key) + 1}`;
       try {
-        const res = await fetch(url, {
+        const res = await fetch(makeUrl(key), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }, ...extraParts] }],
-            generationConfig: { responseMimeType: "application/json" }
-          })
+          body: JSON.stringify(body)
         });
-        if (!res.ok) { lastErr = `키 #${idx + 1} 오류 ${res.status}`; continue; }
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-        keyCursor = (idx + 1) % keys.length;   // 다음 요청은 다음 키부터
-        return JSON.parse(text);
+        if (res.status === 429) {
+          keyCooldownUntil.set(key, Date.now() + KEY_COOLDOWN_MS);
+          lastErr = `${label} 할당량 초과(429), 60초 쉬는 중`;
+          continue;
+        }
+        if (!res.ok) { lastErr = `${label} 오류 ${res.status}`; continue; }
+        return await res.json();
       } catch (e) {
-        lastErr = `키 #${idx + 1} 실패: ${e.message}`;
+        lastErr = `${label} 실패: ${e.message}`;
       }
     }
     throw new Error(lastErr + (keys.length > 1 ? " (모든 키 실패)" : ""));
+  }
+  async function callModel(prompt, extraParts = []) {
+    if (!(settings.keys || []).length) return null;
+    const data = await fetchWithKeyFailover(
+      key => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        contents: [{ parts: [{ text: prompt }, ...extraParts] }],
+        generationConfig: { responseMimeType: "application/json" }
+      }
+    );
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+    return JSON.parse(text);
   }
 
   const DEMO_POOL = [
@@ -657,38 +686,23 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
   async function fetchEnglishAudio(text) {
     if (ttsCache.has(text)) return ttsCache.get(text);
-    const keys = settings.keys || [];
-    if (!keys.length) throw new Error("API 키 등록이 필요합니다. ⚙ 설정에서 키를 등록해 주세요.");
-    let lastErr = "";
-    for (let n = 0; n < keys.length; n++) {
-      const idx = (keyCursor + n) % keys.length;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent?key=${encodeURIComponent(keys[idx])}`;
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text }] }],
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } }
-            }
-          })
-        });
-        if (!res.ok) { lastErr = `키 #${idx + 1} 오류 ${res.status}`; continue; }
-        const data = await res.json();
-        const part = data?.candidates?.[0]?.content?.parts?.[0];
-        const inline = part?.inlineData;
-        if (!inline?.data) { lastErr = "음성 데이터가 없습니다."; continue; }
-        const rate = Number((inline.mimeType || "").match(/rate=(\d+)/)?.[1]) || 24000;
-        const audioUrl = pcmToWavUrl(b64ToBytes(inline.data), rate);
-        ttsCache.set(text, audioUrl);
-        return audioUrl;
-      } catch (e) {
-        lastErr = `키 #${idx + 1} 실패: ${e.message}`;
+    const data = await fetchWithKeyFailover(
+      key => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        contents: [{ parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } }
+        }
       }
-    }
-    throw new Error(lastErr || "음성 생성 실패");
+    );
+    const part = data?.candidates?.[0]?.content?.parts?.[0];
+    const inline = part?.inlineData;
+    if (!inline?.data) throw new Error("음성 데이터가 없습니다.");
+    const rate = Number((inline.mimeType || "").match(/rate=(\d+)/)?.[1]) || 24000;
+    const audioUrl = pcmToWavUrl(b64ToBytes(inline.data), rate);
+    ttsCache.set(text, audioUrl);
+    return audioUrl;
   }
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 무료 한도(분당 호출 제한) 때문에 실패하면 잠깐 기다렸다가 다시 시도
