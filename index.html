@@ -95,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.1</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.2</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -132,8 +132,6 @@
     <div class="card" style="margin-bottom:16px">
       <h2>음성 입력 (한국어)</h2>
       <div class="row">
-        <button id="btnVoice" class="primary">🎤 말하기 (이븐 mic)</button>
-        <button id="btnG2Connect">👓 G2 화면 연결</button>
         <input id="koInput" placeholder="또는 한국어 문장을 직접 입력" style="flex:1;min-width:200px" />
         <button id="btnTranslate">번역</button>
       </div>
@@ -489,7 +487,8 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
 
   function setVoiceBtn(on) {
-    $("btnVoice").textContent = on ? "⏹ 멈추기" : "🎤 말하기 (이븐 mic)";
+    const b = $("btnVoice");
+    if (b) b.textContent = on ? "⏹ 멈추기" : "🎤 말하기 (이븐 mic)";
   }
 
   let micOn = false;
@@ -576,21 +575,12 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     if (d === "ready") {
       setStatus("이븐 G2 연결 완료. 안경 화면에 문장을 보냅니다.");
       pushSentenceToGlasses();
+      if (!micOn) startVoice();   // 연결되면 이븐 mic 자동 시작
     } else {
-      setStatus("이븐 G2 자동 연결 실패(" + d.slice(5) + "). 'G2 화면 연결' 버튼을 눌러 다시 시도하세요.");
+      setStatus("이븐 G2 자동 연결 실패(" + d.slice(5) + "). 페이지를 새로고침(QR 다시 열기)해 주세요.");
     }
   });
 
-  $("btnG2Connect").onclick = async () => {
-    if (!window.G2) { setStatus("이븐 SDK를 불러오지 못했습니다. 인터넷 연결을 확인하세요."); return; }
-    try {
-      await window.G2.connect();
-      setStatus("이븐 G2 화면 연결됨");
-      pushSentenceToGlasses();
-    } catch (e) {
-      setStatus("G2 연결 실패: " + (e && e.message ? e.message : e));
-    }
-  };
 
   // ---------- 설정 / 확대 ----------
   const maskKey = k => k.length <= 10 ? "••••" : k.slice(0, 4) + "••••" + k.slice(-4);
@@ -663,7 +653,6 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   $("btnGen").onclick = () => generate(false);
   $("btnMore").onclick = () => generate(true);
   $("btnClear").onclick = clearTopicSentences;
-  $("btnVoice").onclick = startVoice;
   $("btnTranslate").onclick = () => translateKo($("koInput").value);
   $("koInput").addEventListener("keydown", e => { if (e.key === "Enter") translateKo($("koInput").value); });
   $("btnSettings").onclick = () => openSettings(true);
