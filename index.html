@@ -317,7 +317,7 @@
       <div class="h-ko">${escapeHtml(s.ko)}</div>
       <div class="h-note">문법 · ${escapeHtml(s.grammar || "-")}</div>
       <div class="h-note">숙어 · ${escapeHtml(s.idiom || "-")}</div>
-      ${simList(s).map(x => `<div class="h-sim">유사 · ${escapeHtml(x.en)}<br>${escapeHtml(x.ko)}</div>`).join("")}
+      ${simList(s).map(x => `<div class="h-sim">유사 · ${escapeHtml(x.en)}${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}
       <div class="h-foot">R ×1 다음 · R ×2 문장 추가 · ← → 이동</div>`;
   }
 
@@ -511,7 +511,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       clip(s.ko, 40),
       "문법: " + clip(s.grammar, 44),
       "숙어: " + clip(s.idiom, 44),
-      ...simList(s).map(x => "유사: " + x.en + "\n" + x.ko)
+      ...simList(s).map(x => "유사: " + x.en + (x.ko ? " (" + x.ko + ")" : ""))
     ].join("\n");
   }
   function translationText(r, original) {
@@ -521,7 +521,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       clip(r.ko || original, 40),
       "문법: " + clip(r.grammar, 44),
       "숙어: " + clip(r.idiom, 44),
-      ...normSim(r.similar).map(x => "유사: " + x.en + "\n" + x.ko)
+      ...normSim(r.similar).map(x => "유사: " + x.en + (x.ko ? " (" + x.ko + ")" : ""))
     ].join("\n");
   }
   function pushSentenceToGlasses() {
