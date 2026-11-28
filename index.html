@@ -43,7 +43,6 @@
   #hud .h-ko { font-size:14px; line-height:1.3; margin-top:4px; color:#9fe8bf; }
   #hud .h-note { font-size:13px; line-height:1.3; margin-top:6px; }
   #hud .h-sim { font-size:12px; line-height:1.3; margin-top:6px; color:#7fd3a0; }
-  #hud .w.on { color:#ffd54a; font-weight:900; }
   #hud .h-foot { position:absolute; left:14px; right:14px; bottom:8px; font-size:11px; color:#2a8a57; }
   #hud .h-msg { font-size:16px; margin-top:60px; text-align:center; line-height:1.5; }
   .legend { font-size:12px; color:var(--sub); line-height:1.6; }
@@ -96,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.13</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.14</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -315,11 +314,11 @@
     }
     hud.innerHTML = `
       <div class="h-top"><span>${escapeHtml(t.name)} · ${t.level}</span><span>${cursor + 1}/${t.sentences.length}</span></div>
-      <div class="h-en"><span data-line="0">${wrapWords(s.en)}</span></div>
+      <div class="h-en">${escapeHtml(s.en)}</div>
       <div class="h-ko">(${escapeHtml(s.ko)})</div>
       <div class="h-note">문법 · ${escapeHtml(s.grammar || "-")}</div>
       <div class="h-note">숙어 · ${escapeHtml(s.idiom || "-")}</div>
-      ${simList(s).map((x, i) => `<div class="h-sim">유사${i + 1} · <span data-line="${i + 1}">${wrapWords(x.en)}</span>${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}
+      ${simList(s).map((x, i) => `<div class="h-sim">유사${i + 1} · ${escapeHtml(x.en)}${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}
       <div class="h-foot">R ×1 다음 · R ×2 문장 추가 · ← → 이동</div>`;
   }
 
@@ -691,43 +690,15 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     throw new Error(lastErr || "음성 생성 실패");
   }
   // 기본 문장 → 유사 문장 순서로 한 문장씩 재생 (다른 문장으로 넘기면 이전 재생은 멈춤)
-  // ---- 단어 강조 (재생 시간 비율로 근사 계산) ----
-  let curLine = -1, curWeights = [];
-  const wordsOf = t => (t || "").split(/\s+/).filter(Boolean);
-  function wrapWords(en) {
-    return wordsOf(en).map((w, i) => `<span class="w" data-w="${i}">${escapeHtml(w)}</span>`).join(" ");
-  }
-  function clearKaraoke() {
-    curLine = -1; curWeights = [];
-    document.querySelectorAll("#hud .w.on").forEach(el => el.classList.remove("on"));
-  }
-  function updateKaraoke() {
-    if (curLine < 0 || !curWeights.length || !(player.duration > 0)) return;
-    const frac = player.currentTime / player.duration;
-    const total = curWeights.reduce((x, y) => x + y, 0);
-    let acc = 0, idx = 0;
-    for (let i = 0; i < curWeights.length; i++) {
-      if (acc / total <= frac) idx = i;
-      acc += curWeights[i];
-    }
-    document.querySelectorAll("#hud .w.on").forEach(el => el.classList.remove("on"));
-    document.querySelectorAll(`#hud [data-line="${curLine}"] .w[data-w="${idx}"]`).forEach(el => el.classList.add("on"));
-  }
-  player.addEventListener("timeupdate", updateKaraoke);
-
   // 기본 문장 → 유사 문장 순서로 한 문장씩 재생 (다른 문장으로 넘기면 이전 재생은 멈춤)
   async function speakEnglish(texts) {
     if (!listenOn) return;
     const myId = ++playId;
     player.pause();
-    for (let i = 0; i < texts.length; i++) {
-      const text = texts[i];
-      if (!text) continue;
+    for (const text of texts.filter(Boolean)) {
       try {
         const url = await fetchEnglishAudio(text);
         if (myId !== playId || !listenOn) return;
-        curLine = i;
-        curWeights = wordsOf(text).map(w => w.replace(/[^A-Za-z0-9]/g, "").length + 1);
         await new Promise((resolve, reject) => {
           player.onended = resolve;
           player.onerror = () => reject(new Error("재생할 수 없습니다."));
@@ -735,11 +706,10 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
           player.play().catch(reject);
         });
       } catch (e) {
-        if (myId === playId) { clearKaraoke(); setStatus("듣기 오류: " + e.message); }
+        if (myId === playId) setStatus("듣기 오류: " + e.message);
         return;
       }
     }
-    if (myId === playId) clearKaraoke();
   }
   function speakSentence(s) {
     if (!s || s.prompt) return;
@@ -757,7 +727,6 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     } else {
       playId++;
       player.pause();
-      clearKaraoke();
       setStatus("듣기모드 OFF");
     }
   };
