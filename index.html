@@ -125,7 +125,7 @@
         </div>
         <button id="btnSample">예시 주제 "배고픔" 넣기</button>
       </div>
-      <div class="legend" style="margin-top:8px">PC 테스트: R을 빠르게 두 번 누르면(0.35초 안) 추가됩니다. API 키가 없으면 데모 문장으로 동작합니다.</div>
+      <div class="legend" style="margin-top:8px">PC 테스트: R을 빠르게 두 번 누르면(0.35초 안) 추가됩니다. 문장 생성과 번역에는 API 키 등록이 필요합니다.</div>
     </div>
 
     <!-- 웹 제어 -->
@@ -314,7 +314,7 @@
     hud.innerHTML = `
       <div class="h-top"><span>${escapeHtml(t.name)} · ${t.level}</span><span>${cursor + 1}/${t.sentences.length}</span></div>
       <div class="h-en">${escapeHtml(s.en)}</div>
-      <div class="h-ko">${escapeHtml(s.ko)}</div>
+      <div class="h-ko">(${escapeHtml(s.ko)})</div>
       <div class="h-note">문법 · ${escapeHtml(s.grammar || "-")}</div>
       <div class="h-note">숙어 · ${escapeHtml(s.idiom || "-")}</div>
       ${simList(s).map(x => `<div class="h-sim">유사 · ${escapeHtml(x.en)}${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}
@@ -353,6 +353,11 @@
   const isDuplicate = (en, list) => list.some(s => similarity(en, s.en) >= 0.6);
 
   // ---------- 모델 호출 ----------
+  const hasKey = () => (settings.keys || []).length > 0;
+  function needKey() {
+    setStatus("API 키 등록이 필요합니다. ⚙ 설정 · API 키 넣기에서 Gemini API 키를 등록해 주세요.");
+    openSettings(true);
+  }
   async function callModel(prompt, extraParts = []) {
     const keys = settings.keys || [];
     if (!keys.length) return null;
@@ -406,6 +411,7 @@
   async function generate(append) {
     const t = activeTopic();
     if (!t || busy) return;
+    if (!hasKey()) { needKey(); return; }
     busy = true; setButtons();
     const count = 5 + Math.floor(Math.random() * 6);
     setStatus(append ? "기존 문장과 겹치지 않는 문장을 추가하는 중…" : "문장을 만드는 중…");
@@ -482,6 +488,7 @@ ${count}개의 새 문장을 만들어라. 각 항목은 다음 JSON 객체 형�
   // ---------- 음성 / 번역 (웹) ----------
   async function translateKo(text) {
     if (!text.trim()) return;
+    if (!hasKey()) { $("voiceResult").innerHTML = '<div class="empty">API 키 등록이 필요합니다. ⚙ 설정에서 키를 등록해 주세요.</div>'; needKey(); return; }
     $("voiceResult").innerHTML = '<div class="empty">번역 중…</div>';
     try {
       const prompt = `다음 한국어 말을 일상 회화에 쓰는 자연스러운 영어로 번역하고, 학습용 설명을 붙여라.
@@ -493,7 +500,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       if (window.G2 && window.G2.isConnected()) window.G2.show(translationText(r, text), true);
       $("voiceResult").innerHTML = `
         <div class="en">${escapeHtml(r.en || "")}</div>
-        <div class="ko">${escapeHtml(r.ko || text)}</div>
+        <div class="ko">(${escapeHtml(r.ko || text)})</div>
         <div style="font-size:13px;margin-top:4px">문법 · ${escapeHtml(r.grammar || "-")}</div>
         <div style="font-size:13px">숙어 · ${escapeHtml(r.idiom || "-")}</div>`;
     } catch (e) {
@@ -508,7 +515,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     return [
       `[${t.name} · ${t.level} ${idx + 1}/${t.sentences.length}]`,
       clip(s.en, 60),
-      clip(s.ko, 40),
+      "(" + clip(s.ko, 40) + ")",
       "문법: " + clip(s.grammar, 44),
       "숙어: " + clip(s.idiom, 44),
       ...simList(s).map(x => "유사: " + x.en + (x.ko ? " (" + x.ko + ")" : ""))
@@ -518,7 +525,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     return [
       "[번역]",
       clip(r.en || original, 60),
-      clip(r.ko || original, 40),
+      "(" + clip(r.ko || original, 40) + ")",
       "문법: " + clip(r.grammar, 44),
       "숙어: " + clip(r.idiom, 44),
       ...normSim(r.similar).map(x => "유사: " + x.en + (x.ko ? " (" + x.ko + ")" : ""))
