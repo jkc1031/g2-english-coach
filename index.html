@@ -45,6 +45,12 @@
   #hud .h-sim { font-size:12px; line-height:1.3; margin-top:6px; color:#7fd3a0; }
   #hud .h-foot { position:absolute; left:14px; right:14px; bottom:8px; font-size:11px; color:#2a8a57; }
   #hud .h-msg { font-size:16px; margin-top:60px; text-align:center; line-height:1.5; }
+  #hud .h-scroll { position:absolute; top:32px; left:14px; right:14px; bottom:28px; overflow-y:auto; }
+  #hud .h-scroll::-webkit-scrollbar { width:4px; }
+  #hud .h-scroll::-webkit-scrollbar-thumb { background:#2a8a57; border-radius:2px; }
+  #hud .h-line { font-size:16px; line-height:1.35; margin-top:8px; }
+  #hud .h-lab { display:inline-block; min-width:38px; font-size:12px; color:#2fbf70; }
+  #sentList { max-height:60vh; overflow-y:auto; padding-right:4px; }
   .legend { font-size:12px; color:var(--sub); line-height:1.6; }
   .settings-pop { position:fixed; top:60px; left:50%; transform:translateX(-50%); width:min(560px,92vw); max-height:80vh; overflow:auto; z-index:50; box-shadow:0 12px 40px rgba(0,0,0,.6); }
   .set-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
@@ -85,6 +91,7 @@
       <select id="newLevel" style="flex:1">
         <option value="초급">초급</option>
         <option value="중급">중급</option>
+        <option value="고급">고급</option>
       </select>
       <button id="btnAddTopic" class="primary">추가</button>
     </div>
@@ -95,7 +102,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.21</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.24</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -110,7 +117,7 @@
           <div id="hud"></div>
         </div>
         <div class="legend">
-          R 한 번 = 다음 문장 · R 두 번 = 문장 추가 (문장이 없으면 생성) · ← → = 이전/다음 문장
+          R 한 번 = 다음 대화 · R 두 번 = 문장 추가 (문장이 없으면 생성) · ← → = 이전/다음
         </div>
       </div>
     </div>
@@ -143,6 +150,7 @@
         <h2 style="margin:0" id="sentTitle">주제를 선택하세요</h2>
         <div class="row">
           <button id="btnGen" class="primary" disabled>문장 5~10개 생성</button>
+          <button id="btnConvert" disabled>대화 형식으로 전환</button>
           <button id="btnClear" class="danger" disabled>문장 비우기</button>
         </div>
       </div>
@@ -170,6 +178,8 @@
   </div>
   <div id="keyList" class="keylist"></div>
   <p class="hint">키는 번갈아 사용하고, 오류(한도 초과 등)가 나면 다음 키로 자동 전환합니다. 키는 이 브라우저에만 저장됩니다.</p>
+  <div class="set-label" style="margin-top:6px"><span>화면 표시</span></div>
+  <label class="row" style="margin-bottom:12px;color:var(--sub);font-size:14px"><input type="checkbox" id="optExtra" style="width:auto" /> 문법 · 숙어 · 유사 문장 보여주기 (기본 끔)</label>
   <div class="set-label" style="margin-top:6px"><span>모델</span></div>
   <div class="row" style="margin-bottom:12px"><input id="model" value="gemini-3.5-flash-lite" style="flex:1" /></div>
   <div class="row" style="justify-content:flex-end">
@@ -198,7 +208,8 @@
   let settings = JSON.parse(localStorage.getItem(SET_KEY) || '{}');
   settings = {
     keys: Array.isArray(settings.keys) ? settings.keys.filter(Boolean) : (settings.apiKey ? [settings.apiKey] : []),
-    model: settings.model || "gemini-3.5-flash-lite"
+    model: settings.model || "gemini-3.5-flash-lite",
+    showExtra: !!settings.showExtra
   };
   let busy = false;
   let cursor = 0;            // 현재 G2 화면에 보이는 문장 번호 (저장하지 않음)
@@ -232,8 +243,9 @@
   function addTopic() {
     const name = $("newTopic").value.trim();
     if (!name) return;
-    if (state.topics.some(t => t.name === name)) { setStatus("이미 있는 주제입니다."); return; }
-    const t = { id: uid(), name, level: $("newLevel").value, sentences: [] };
+    const level = $("newLevel").value;
+    if (state.topics.some(t => t.name === name && t.level === level)) { setStatus("같은 이름과 레벨의 주제가 이미 있습니다."); return; }
+    const t = { id: uid(), name, level, sentences: [] };
     state.topics.push(t);
     state.activeId = t.id; cursor = 0;
     $("newTopic").value = "";
@@ -269,7 +281,9 @@
       d.style.cssText = "border-top:1px solid #263040;padding:8px 0;cursor:pointer";
       d.innerHTML = s.prompt
         ? `<div class="en">${i + 1}. [프롬프트] ${escapeHtml(s.en)}</div>`
-        : `<div class="en">${i + 1}. ${escapeHtml(s.en)}</div><div class="ko">${escapeHtml(s.ko)}</div>`;
+        : `<div class="en">${i + 1}. ${escapeHtml(s.en)}</div><div class="ko">${escapeHtml(s.ko)}</div>` + (s.dialog
+            ? `<div class="ko">↳ 나: ${escapeHtml(s.dialog.reply.en)}</div><div class="ko">↳ 상대: ${escapeHtml(s.dialog.follow.en)}</div>`
+            : `<div class="ko" style="color:#b45309">대화 형식 전환 전</div>`);
       d.onclick = () => { cursor = i; renderHud(); const at = activeTopic(); speakSentence(at && at.sentences[i]); };
       box.appendChild(d);
     });
@@ -282,8 +296,14 @@
       .filter(x => x.en);
   }
   const simList = s => normSim(s && s.similar);
+  // 대화 형식: 상대 첫 말(en) → 내 대답(reply) → 상대의 이어지는 질문(follow)
+  function normDialog(x) {
+    const r = x && x.reply, f = x && x.follow;
+    if (!r || !f || !r.en || !f.en) return null;
+    return { reply: { en: String(r.en), ko: String(r.ko || "") }, follow: { en: String(f.en), ko: String(f.ko || "") } };
+  }
 
-  // ---------- G2 HUD 렌더링 ----------
+  // ---------- G2 HUD 렌더링 (스몰톡 대화 형식) ----------
   function renderHud() {
     const hud = $("hud");
     queueMicrotask(pushSentenceToGlasses);
@@ -304,17 +324,27 @@
     if (s.prompt) {
       hud.innerHTML = `
         <div class="h-top"><span>${escapeHtml(t.name)} · 프롬프트</span><span>${cursor + 1}/${t.sentences.length}</span></div>
-        <div class="h-en" style="white-space:pre-wrap">${escapeHtml(s.en)}</div>
+        <div class="h-scroll"><div class="h-line" style="white-space:pre-wrap">${escapeHtml(s.en)}</div></div>
         <div class="h-foot">R ×1 다음 · ← → 이동</div>`;
       return;
     }
+    const body = s.dialog ? `
+      <div class="h-line"><span class="h-lab">상대</span>${escapeHtml(s.en)}</div>
+      <div class="h-ko">(${escapeHtml(s.ko)})</div>
+      <div class="h-line"><span class="h-lab">나</span>${escapeHtml(s.dialog.reply.en)}</div>
+      <div class="h-ko">(${escapeHtml(s.dialog.reply.ko)})</div>
+      <div class="h-line"><span class="h-lab">상대</span>${escapeHtml(s.dialog.follow.en)}</div>
+      <div class="h-ko">(${escapeHtml(s.dialog.follow.ko)})</div>` : `
+      <div class="h-line">${escapeHtml(s.en)}</div>
+      <div class="h-ko">(${escapeHtml(s.ko)})</div>
+      <div class="h-note" style="color:#2a8a57">대화 형식 전환 전 · 웹에서 "대화 형식으로 전환"</div>`;
+    const extra = settings.showExtra ? `
+      ${s.grammar ? `<div class="h-note">문법 · ${escapeHtml(s.grammar)}</div>` : ""}
+      ${s.idiom ? `<div class="h-note">숙어 · ${escapeHtml(s.idiom)}</div>` : ""}
+      ${simList(s).map((x, i) => `<div class="h-sim">유사${i + 1} · ${escapeHtml(x.en)}${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}` : "";
     hud.innerHTML = `
       <div class="h-top"><span>${escapeHtml(t.name)} · ${t.level}</span><span>${cursor + 1}/${t.sentences.length}</span></div>
-      <div class="h-en">${escapeHtml(s.en)}</div>
-      <div class="h-ko">(${escapeHtml(s.ko)})</div>
-      <div class="h-note">문법 · ${escapeHtml(s.grammar || "-")}</div>
-      <div class="h-note">숙어 · ${escapeHtml(s.idiom || "-")}</div>
-      ${simList(s).map((x, i) => `<div class="h-sim">유사${i + 1} · ${escapeHtml(x.en)}${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}
+      <div class="h-scroll">${body}${extra}</div>
       <div class="h-foot">R ×1 다음 · R ×2 문장 추가 · ← → 이동</div>`;
   }
 
@@ -415,18 +445,18 @@
   }
 
   const DEMO_POOL = [
-    { en: "I'm so hungry I could eat a horse.", ko: "배고파서 말이라도 먹을 수 있겠어.", grammar: "so + 형용사 + that 생략 구조", idiom: "could eat a horse: 매우 배고프다", similar: ["I'm starving."] },
-    { en: "Do you have any plans for dinner tonight?", ko: "오늘 저녁에 무슨 계획 있어?", grammar: "any는 의문문에서 '무엇이든'을 뜻함", idiom: "have plans: 약속/계획이 있다", similar: ["Are you free for dinner tonight?"] },
-    { en: "Could I get a table for two, please?", ko: "두 명 자리로 부탁드려요.", grammar: "Could I + 동사원형: 정중한 요청", idiom: "get a table: 자리를 잡다", similar: ["A table for two, please."] },
-    { en: "What would you recommend from the menu?", ko: "메뉴에서 뭘 추천하시나요?", grammar: "would + recommend: 공손한 질문", idiom: "from the menu: 메뉴에서", similar: ["What's good here?"] },
-    { en: "I'd like to order the chicken soup, please.", ko: "치킨 수프로 주문할게요.", grammar: "I'd like to + 동사원형 = I want to 의 정중 표현", idiom: "place an order: 주문하다", similar: ["I'll have the chicken soup."] },
-    { en: "Can I have the bill, please?", ko: "계산서 주세요.", grammar: "Can I have + 명사: 요청 표현", idiom: "the bill, please: 계산 요청", similar: ["Could we get the check, please?"] },
-    { en: "Let's grab something to eat after work.", ko: "퇴근하고 뭐 좀 먹자.", grammar: "let's + 동사원형: 제안", idiom: "grab something to eat: 간단히 먹다", similar: ["Want to get dinner after work?"] },
-    { en: "I haven't eaten since breakfast.", ko: "아침 이후로 아무것도 안 먹었어.", grammar: "현재완료 haven't eaten + since: 계속된 기간", idiom: "since breakfast: 아침 이후로", similar: ["I skipped lunch today."] },
-    { en: "Is it okay if I pay by card?", ko: "카드로 계산해도 될까요?", grammar: "Is it okay if + 주어 + 동사: 허락 확인", idiom: "pay by card: 카드로 결제하다", similar: ["Can I use a credit card?"] },
-    { en: "Could you make it less spicy, please?", ko: "덜 맵게 해 주실 수 있나요?", grammar: "make + 목적어 + 형용사: ~하게 만들다", idiom: "less spicy: 덜 맵게", similar: ["Not too spicy, please."] },
-    { en: "Do you mind if we eat a bit early today?", ko: "오늘 좀 일찍 먹어도 괜찮을까?", grammar: "Do you mind if + 주어 + 과거동사: 허락 구하기", idiom: "eat early: 일찍 먹다", similar: ["Can we have an early dinner?"] },
-    { en: "I'm really in the mood for something warm.", ko: "뭔가 따뜻한 게 정말 먹고 싶어.", grammar: "in the mood for + 명사: ~하고 싶은 기분", idiom: "in the mood for: ~이 당긴다", similar: ["I'm craving something warm."] }
+    { en: "You look exhausted. Long day?", ko: "많이 지쳐 보여. 힘든 하루였어?", reply: { en: "Yeah, I'm so hungry I could eat a horse.", ko: "응, 배고파서 말이라도 먹을 수 있겠어." }, follow: { en: "Want to get dinner together?", ko: "같이 저녁 먹을래?" }, grammar: "so + 형용사 + that 생략 구조", idiom: "could eat a horse: 매우 배고프다", similar: [{ en: "I'm starving.", ko: "배고파 죽겠어." }] },
+    { en: "Do you have any plans for dinner tonight?", ko: "오늘 저녁에 무슨 계획 있어?", reply: { en: "Not really. Why?", ko: "별로 없어. 왜?" }, follow: { en: "Want to try that new Korean place?", ko: "새로 생긴 한식집 가볼래?" }, grammar: "any는 의문문에서 '무엇이든'을 뜻함", idiom: "have plans: 약속/계획이 있다", similar: [{ en: "Are you free for dinner tonight?", ko: "오늘 저녁에 시간 돼?" }] },
+    { en: "What are you in the mood for?", ko: "뭐 먹고 싶은 기분이야?", reply: { en: "I'm really in the mood for something warm.", ko: "뭔가 따뜻한 게 정말 먹고 싶어." }, follow: { en: "How about a bowl of soup?", ko: "국물 요리 어때?" }, grammar: "in the mood for + 명사: ~하고 싶은 기분", idiom: "in the mood for: ~이 당긴다", similar: [{ en: "I'm craving something warm.", ko: "따뜻한 게 당겨." }] },
+    { en: "Where should we eat tonight?", ko: "오늘 저녁 어디서 먹을까?", reply: { en: "Anywhere is fine. What do you recommend?", ko: "어디든 좋아. 뭐 추천해?" }, follow: { en: "Do you like spicy food?", ko: "매운 음식 좋아해?" }, grammar: "What do you recommend?: 추천 요청", idiom: "anywhere is fine: 어디든 괜찮아", similar: [{ en: "Up to you. Any ideas?", ko: "너한테 맡길게. 생각해 둔 데 있어?" }] },
+    { en: "Did you eat lunch already?", ko: "점심 먹었어?", reply: { en: "No, I haven't eaten since breakfast.", ko: "아니, 아침 이후로 아무것도 안 먹었어." }, follow: { en: "Oh no! Let's grab something after work.", ko: "헉! 퇴근하고 뭐 좀 먹자." }, grammar: "현재완료 haven't eaten + since: 계속된 기간", idiom: "since breakfast: 아침 이후로", similar: [{ en: "I skipped lunch today.", ko: "오늘 점심 거넜어." }] },
+    { en: "How do you like your coffee?", ko: "커피는 어떻게 마셔?", reply: { en: "I'd like an iced americano, please.", ko: "아이스 아메리카노 주세요." }, follow: { en: "Do you want anything sweet with it?", ko: "같이 달달한 거 먹을래?" }, grammar: "I'd like + 명사: 정중한 주문", idiom: "How do you like...?: ~은 어떻게 좋아해?", similar: [{ en: "An iced americano, please.", ko: "아이스 아메리카노요." }] },
+    { en: "Are you paying by card or cash?", ko: "카드로 낼 거야, 현금으로 낼 거야?", reply: { en: "Is it okay if I pay by card?", ko: "카드로 계산해도 될까요?" }, follow: { en: "Sure. Should we split the bill?", ko: "그래. 더치페이 할까?" }, grammar: "Is it okay if + 주어 + 동사: 허락 확인", idiom: "pay by card: 카드로 결제하다", similar: [{ en: "Can I use a credit card?", ko: "신용카드 써도 돼요?" }] },
+    { en: "Could you help me with this recipe?", ko: "이 레시피 좀 도와줄래?", reply: { en: "Sure, what do you need?", ko: "그래, 뭐가 필요해?" }, follow: { en: "Do you have time later this week?", ko: "이번 주에 나중에 시간 돼?" }, grammar: "Could you + 동사원형: 정중한 부탁", idiom: "help me with: ~을 도와주다", similar: [{ en: "Can you give me a hand?", ko: "좀 도와줄래?" }] },
+    { en: "The soup smells amazing.", ko: "국 냄새 엄청 좋다.", reply: { en: "Right? I'll have it with some rice.", ko: "그치? 밥이랑 같이 먹을 거야." }, follow: { en: "Do you want another bowl?", ko: "한 그릇 더 먹을래?" }, grammar: "smell + 형용사: ~한 냄새가 나다", idiom: "with some rice: 밥과 함께", similar: [{ en: "It looks delicious.", ko: "맛있어 보여." }] },
+    { en: "Can I get you anything from the kitchen?", ko: "부엌에서 뭐 좀 갖다 줄까?", reply: { en: "Water would be great, thanks.", ko: "물이면 좋아, 고마워." }, follow: { en: "Done. Anything else you need?", ko: "됐어. 또 필요한 거 있어?" }, grammar: "Can I + 동사원형: 제안", idiom: "would be great: 그러면 좋겠어", similar: [{ en: "Could I get you a drink?", ko: "마실 것 좀 줄까?" }] },
+    { en: "Are you free this weekend?", ko: "이번 주말에 시간 돼?", reply: { en: "I'm free on Saturday. Why?", ko: "토요일엔 괜찮아. 왜?" }, follow: { en: "Want to go hiking together?", ko: "같이 등산 갈래?" }, grammar: "be free: 시간이 있다", idiom: "this weekend: 이번 주말", similar: [{ en: "Do you have time this weekend?", ko: "이번 주말에 시간 있어?" }] },
+    { en: "Long time no see! How's it going?", ko: "오랜만이야! 잘 지내?", reply: { en: "Pretty good, thanks. I've been busy with work.", ko: "잘 지내, 고마워. 일 때문에 바빴어." }, follow: { en: "Anything fun happening lately?", ko: "요즘 재밌는 일 있어?" }, grammar: "I've been + -ing: 최근 계속 ~해 왔다", idiom: "How's it going?: 잘 지내?", similar: [{ en: "Long time, no see.", ko: "오랜만이다." }] }
   ];
 
   function demoItems(existing, count) {
@@ -447,13 +477,14 @@
       const existing = t.sentences.map(s => s.en);
       const prompt = `너는 한국인 학습자를 위한 영어 생활회화 코치다.
 주제: "${t.name}"
-난이도: ${t.level} (초급=짧고 쉬운 문장, 중급=자연스러운 구어 표현과 숙어 포함)
+난이도: ${t.level} (초급=짧고 쉬운 문장, 중급=자연스러운 구어 표현과 숙어 포함, 고급=복문과 긴 문장, 구동사·뉘앙스 있는 표현, 격식과 편한 말투 구분)
 아래 "기존 문장"과 의미가 거의 같은 문장은 만들지 마라. 표현만 바꾼 문장도 중복이다.
 기존 문장:
 ${existing.length ? existing.map(x => "- " + x).join("\n") : "(없음)"}
 
 ${count}개의 새 문장을 만들어라. 각 항목은 다음 JSON 객체 형식이다:
-{"en": 영어 문장, "ko": 자연스러운 한국어 뜻, "grammar": 핵심 문법 한 줄, "idiom": 관련 숙어 또는 표현 한 줄, "similar": [{"en": 유사 영어 문장, "ko": 그 문장의 한국어 뜻}]}
+{"en": 상대가 먼저 하는 영어 한 문장, "ko": 자연스러운 한국어 뜻, "reply": {"en": 내가 할 자연스러운 대답, "ko": 그 뜻}, "follow": {"en": 상대가 이어서 묻는 짧은 질문, "ko": 그 뜻}, "grammar": 핵심 문법 한 줄, "idiom": 관련 숙어 또는 표현 한 줄, "similar": [{"en": 유사 영어 문장, "ko": 그 문장의 한국어 뜻}]}
+모든 항목은 스몰톡처럼 가볍고 자연스러운 2턴 대화(상대 말 → 내 대답 → 상대의 이어지는 질문)가 되게 하라.
 "similar"에는 서로 다른 유사 문장을 2개 넣어라. 2개를 만들 수 없을 때만 1개만 넣어라.
 결과는 JSON 배열만 출력하라.`;
 
@@ -472,7 +503,8 @@ ${count}개의 새 문장을 만들어라. 각 항목은 다음 JSON 객체 형�
           ko: String(it.ko || ""),
           grammar: String(it.grammar || ""),
           idiom: String(it.idiom || ""),
-          similar: normSim(it.similar)
+          similar: normSim(it.similar),
+          dialog: normDialog(it)
         });
       }
       const wasEmpty = t.sentences.length === 0;
@@ -480,6 +512,41 @@ ${count}개의 새 문장을 만들어라. 각 항목은 다음 JSON 객체 형�
       if (wasEmpty && added.length) cursor = 0;
       save(); refreshAll();
       setStatus(`${usingDemo ? "[데모 모드] " : ""}${added.length}개 추가됨 (중복 제외 ${items.length - added.length}개)` + (usingDemo && added.length === 0 ? " · 데모 문장을 모두 써서 더 없습니다." : ""));
+    } catch (e) {
+      setStatus("오류: " + e.message);
+    } finally {
+      busy = false; setButtons();
+    }
+  }
+
+  // ---------- 기존 문장 → 대화 형식 전환 (전부 변환, 10개씩 묶어서 요청) ----------
+  async function convertToDialog() {
+    const t = activeTopic();
+    if (!t || busy) return;
+    if (!hasKey()) { needKey(); return; }
+    const targets = t.sentences.filter(s => !s.prompt && !s.dialog);
+    if (!targets.length) { setStatus("이미 모두 대화 형식입니다."); return; }
+    busy = true; setButtons();
+    let done = 0;
+    try {
+      for (let i = 0; i < targets.length; i += 10) {
+        const batch = targets.slice(i, i + 10);
+        setStatus(`대화 형식으로 바꾸는 중… (${Math.min(i + 10, targets.length)}/${targets.length})`);
+        const list = batch.map((s, k) => ({ id: k, en: s.en, ko: s.ko }));
+        const prompt = `너는 영어 생활회화 코치다. 아래 각 항목의 en은 상대방이 먼저 하는 말이다.
+각 항목마다 (1) 내가 할 자연스러운 대답, (2) 상대가 이어서 묻는 짧은 질문을 만들어라. 스몰톡처럼 가볍고 자연스럽게.
+입력: ${JSON.stringify(list)}
+JSON 배열만 출력: [{"id": 입력 id, "reply": {"en": 내 대답, "ko": 뜻}, "follow": {"en": 상대의 이어지는 질문, "ko": 뜻}}]`;
+        let items = await callModel(prompt);
+        if (!Array.isArray(items)) items = [items];
+        for (const it of items) {
+          const s = batch[Number(it && it.id)];
+          const d = normDialog(it);
+          if (s && d) { s.dialog = d; done++; }
+        }
+        save(); refreshAll();
+      }
+      setStatus(`${done}개 문장을 대화 형식으로 바꿨습니다.` + (done < targets.length ? ` (${targets.length - done}개는 실패, 다시 누르세요)` : ""));
     } catch (e) {
       setStatus("오류: " + e.message);
     } finally {
@@ -506,9 +573,11 @@ ${count}개의 새 문장을 만들어라. 각 항목은 다음 JSON 객체 형�
   }
 
   function setButtons() {
-    const has = !!activeTopic();
+    const t = activeTopic();
+    const has = !!t;
     $("btnGen").disabled = busy || !has;
     $("btnClear").disabled = !has;
+    $("btnConvert").disabled = busy || !has || !t.sentences.some(x => !x.prompt && !x.dialog);
   }
 
   // ---------- 음성 / 번역 (웹) ----------
@@ -527,8 +596,8 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       $("voiceResult").innerHTML = `
         <div class="en">${escapeHtml(r.en || "")}</div>
         <div class="ko">(${escapeHtml(r.ko || text)})</div>
-        <div style="font-size:13px;margin-top:4px">문법 · ${escapeHtml(r.grammar || "-")}</div>
-        <div style="font-size:13px">숙어 · ${escapeHtml(r.idiom || "-")}</div>`;
+        ${settings.showExtra ? `<div style="font-size:13px;margin-top:4px">문법 · ${escapeHtml(r.grammar || "-")}</div>
+        <div style="font-size:13px">숙어 · ${escapeHtml(r.idiom || "-")}</div>` : ""}`;
     } catch (e) {
       $("voiceResult").innerHTML = `<div class="empty">오류: ${escapeHtml(e.message)}</div>`;
     }
@@ -538,22 +607,25 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   const clip = (s, n) => String(s || "-");   // 글자 수 제한 없음 (n은 무시)
   function glassesSentenceText(t, s, idx) {
     if (s.prompt) return `[${t.name} · 프롬프트 ${idx + 1}/${t.sentences.length}]\n` + String(s.en || "");
-    return [
-      `[${t.name} · ${t.level} ${idx + 1}/${t.sentences.length}]`,
-      clip(s.en, 60),
-      "(" + clip(s.ko, 40) + ")",
-      "문법: " + clip(s.grammar, 44),
-      "숙어: " + clip(s.idiom, 44),
-      ...simList(s).map((x, i) => "유사" + (i + 1) + ": " + x.en + (x.ko ? " (" + x.ko + ")" : ""))
-    ].join("\n");
+    const head = `[${t.name} · ${t.level} ${idx + 1}/${t.sentences.length}]`;
+    const lines = s.dialog
+      ? [head,
+         "상대: " + clip(s.en, 60), "(" + clip(s.ko, 40) + ")",
+         "나: " + clip(s.dialog.reply.en, 60), "(" + clip(s.dialog.reply.ko, 40) + ")",
+         "상대: " + clip(s.dialog.follow.en, 60), "(" + clip(s.dialog.follow.ko, 40) + ")"]
+      : [head, clip(s.en, 60), "(" + clip(s.ko, 40) + ")", "(대화 형식 전환 전)"];
+    if (settings.showExtra) {
+      lines.push("문법: " + clip(s.grammar, 44), "숙어: " + clip(s.idiom, 44));
+      simList(s).forEach((x, i) => lines.push("유사" + (i + 1) + ": " + x.en + (x.ko ? " (" + x.ko + ")" : "")));
+    }
+    return lines.join("\n");
   }
   function translationText(r, original) {
     return [
       "[번역]",
       clip(r.en || original, 60),
       "(" + clip(r.ko || original, 40) + ")",
-      "문법: " + clip(r.grammar, 44),
-      "숙어: " + clip(r.idiom, 44),
+      ...(settings.showExtra ? ["문법: " + clip(r.grammar, 44), "숙어: " + clip(r.idiom, 44)] : []),
       ...normSim(r.similar).map((x, i) => "유사" + (i + 1) + ": " + x.en + (x.ko ? " (" + x.ko + ")" : ""))
     ].join("\n");
   }
@@ -620,6 +692,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     $("settings").style.display = show ? "block" : "none";
     if (show) window.scrollTo({ top: 0, behavior: "smooth" });
     $("model").value = settings.model;
+    $("optExtra").checked = !!settings.showExtra;
     $("apiKey").value = "";
     renderKeyList();
   }
@@ -666,7 +739,10 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return u;
   }
-  function pcmToWavUrl(pcm, rate) {          // 16bit 모노 PCM → WAV
+  function pcmToWavUrl(rawPcm, rate) {       // 16bit 모노 PCM → WAV (앞뒤에 무음을 붙여 첫 단어가 잘리지 않게 함)
+    const lead = Math.round(rate * 0.8) * 2, trail = Math.round(rate * 0.3) * 2;    // 0.8초 앞, 0.3초 뒤
+    const pcm = new Uint8Array(lead + rawPcm.length + trail);
+    pcm.set(rawPcm, lead);
     const buf = new ArrayBuffer(44 + pcm.length), v = new DataView(buf);
     const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
     w(0, "RIFF"); v.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt ");
@@ -749,9 +825,13 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       player.play().catch(e => { setStatus("재생 오류: " + e.message); finish(); });
     });
   }
+  // 문법·숙어 설명은 제외하고, 영어 문장만 순서대로 읽는다: 본문 → 대화(내 대답 → 상대 질문) → 유사 문장
   function speakSentence(s) {
     if (!s || s.prompt) return;
-    speakEnglish([s.en, ...simList(s).map(x => x.en)]);
+    const lines = [s.en];
+    if (s.dialog) lines.push(s.dialog.reply.en, s.dialog.follow.en);
+    lines.push(...simList(s).map(x => x.en));
+    speakEnglish(lines);
   }
   $("btnListen").onclick = () => {
     listenOn = !listenOn;
@@ -777,6 +857,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   $("newTopic").addEventListener("keydown", e => { if (e.key === "Enter") addTopic(); });
   $("btnGen").onclick = () => generate(false);
   $("btnClear").onclick = clearTopicSentences;
+  $("btnConvert").onclick = convertToDialog;
   $("btnClosePrompt").onclick = closePrompt;
   $("btnSavePrompt").onclick = savePrompt;
   $("btnTranslate").onclick = () => translateKo($("koInput").value);
@@ -792,8 +873,10 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   };
   $("btnSaveSettings").onclick = () => {
     addKeyFromInput();
+    settings.showExtra = $("optExtra").checked;
     settings.model = $("model").value.trim() || "gemini-3.5-flash-lite";
     persistSettings();
+    refreshAll();
     openSettings(false);
     setStatus(`설정을 저장했습니다. (키 ${settings.keys.length}개)`);
   };
