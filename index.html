@@ -95,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.9</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.10</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -660,6 +660,11 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
   $("btnListen").onclick = () => {
     listenOn = !listenOn;
+    // [진단] 휴대폰에서 원인 확인용 (확인 후 제거 예정)
+    alert("[진단 v1.0.10]\n듣기: " + (listenOn ? "ON" : "OFF") +
+      "\n음성 합성 지원: " + speechOk() +
+      "\n음성 목록 수: " + (speechOk() ? speechSynthesis.getVoices().length : "-") +
+      "\n브라우저: " + navigator.userAgent.slice(0, 160));
     localStorage.setItem("g2ec_listen", listenOn ? "on" : "off");
     paintListen();
     if (listenOn) {
