@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>G2 English Coach (초안 2)</title>
+<style>
+  :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:16px; margin:0; }
+  main { display:grid; grid-template-columns: 300px 1fr; gap:16px; padding:16px; max-width:1200px; margin:0 auto; }
+  @media (max-width:900px){ main{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  h2 { font-size:12px; color:var(--sub); text-transform:uppercase; letter-spacing:.05em; margin:0 0 10px; }
+  button { font:inherit; color:var(--txt); background:#1d2431; border:1px solid var(--line); border-radius:10px; padding:7px 11px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button:disabled { opacity:.4; cursor:default; }
+  button.primary { background:#065f46; border-color:var(--acc); }
+  button.danger { color:var(--warn); }
+  input, select { font:inherit; color:var(--txt); background:#0f131b; border:1px solid var(--line); border-radius:10px; padding:7px 10px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .topic { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:7px 8px; border-radius:10px; cursor:pointer; border:1px solid transparent; }
+  .topic:hover { background:#1d2431; }
+  .topic.active { border-color:var(--acc); background:#0f2a22; }
+  .topic small { color:var(--sub); }
+  .empty { color:var(--sub); font-size:13px; }
+  .status { font-size:12px; color:var(--sub); min-height:16px; margin-top:8px; }
+  .en { font-weight:600; }
+  .ko { color:var(--sub); }
+
+  /* ===== Even G2 화면 시뮬레이터: 640 x 350 px, 검정 배경, 녹색 글자 ===== */
+  .glass-wrap { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .glass-scale { transform-origin: top center; }
+  #hud {
+    width:640px; height:350px; overflow:hidden; background:#000; color:#4dff9a;
+    border-radius:10px; border:1px solid #1b3a2a; padding:10px 14px;
+    font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; position:relative;
+  }
+  #hud .h-top { font-size:13px; display:flex; justify-content:space-between; color:#2fbf70; }
+  #hud .h-en { font-size:19px; font-weight:700; line-height:1.3; margin-top:8px; }
+  #hud .h-ko { font-size:14px; line-height:1.3; margin-top:4px; color:#9fe8bf; }
+  #hud .h-note { font-size:13px; line-height:1.3; margin-top:6px; }
+  #hud .h-sim { font-size:12px; line-height:1.3; margin-top:6px; color:#7fd3a0; }
+  #hud .h-foot { position:absolute; left:14px; right:14px; bottom:8px; font-size:11px; color:#2a8a57; }
+  #hud .h-msg { font-size:16px; margin-top:60px; text-align:center; line-height:1.5; }
+  .legend { font-size:12px; color:var(--sub); line-height:1.6; }
+  .settings-pop { position:fixed; top:60px; left:50%; transform:translateX(-50%); width:min(560px,92vw); max-height:80vh; overflow:auto; z-index:50; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+  .set-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .set-head h2 { margin:0; font-size:18px; }
+  .keylink { color:var(--acc); font-size:14px; text-decoration:none; }
+  .set-label { display:flex; justify-content:space-between; align-items:center; color:var(--sub); font-size:14px; margin-bottom:6px; }
+  .set-label .count { color:var(--acc); }
+  .keyinput-row { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+  .keyinput { flex:1; display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:12px; padding:4px 6px 4px 12px; background:#0f131b; }
+  .keyinput input { flex:1; border:none; background:transparent; padding:6px 0; min-width:0; }
+  .keyinput input:focus { outline:none; }
+  button.ghost { background:transparent; border:none; color:var(--sub); padding:6px 8px; }
+  button.addbtn { background:var(--acc); color:#04251b; border:none; font-weight:700; padding:12px 18px; border-radius:12px; }
+  .keylist { max-height:180px; overflow:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:10px; padding-right:4px; }
+  .keyrow { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#0f131b; }
+  .keybadge { background:#0f2a22; border:1px solid #14553f; color:var(--acc); font-weight:700; font-size:13px; border-radius:8px; padding:3px 8px; }
+  .keytxt { flex:1; font-family:ui-monospace,Consolas,monospace; color:var(--txt); }
+  button.xbtn { background:transparent; border:none; color:var(--sub); font-size:18px; padding:2px 6px; }
+  button.xbtn:hover { color:var(--warn); }
+  .hint { color:var(--sub); font-size:12px; margin:0 0 12px; }
+  kbd { background:#1d2431; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>G2 English Coach <span style="color:var(--sub);font-weight:400">· 초안 2</span></h1>
+  <button id="btnSettings" class="primary">⚙ 설정 · API 키 넣기</button>
+</header>
+
+<main>
+  <!-- 왼쪽: 주제 관리 (웹 전용) -->
+  <section class="card">
+    <h2>주제 관리 (웹)</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input id="newTopic" placeholder="예: 배고픔" style="flex:1;min-width:0" />
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <select id="newLevel" style="flex:1">
+        <option value="초급">초급</option>
+        <option value="중급">중급</option>
+      </select>
+      <button id="btnAddTopic" class="primary">추가</button>
+    </div>
+    <div id="topicList"></div>
+  </section>
+
+  <section>
+    <!-- G2 화면 -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350)</h2>
+        <div class="row">
+          <label class="empty">확대</label>
+          <select id="zoom">
+            <option value="1" selected>1배</option>
+            <option value="1.25">1.25배</option>
+            <option value="1.5">1.5배</option>
+          </select>
+        </div>
+      </div>
+      <div class="glass-wrap">
+        <div class="glass-scale" id="glassScale">
+          <div id="hud"></div>
+        </div>
+        <div class="legend">
+          R 한 번 = 다음 문장 · R 두 번 = 문장 추가 (문장이 없으면 생성) · ← → = 이전/다음 문장
+        </div>
+      </div>
+    </div>
+
+    <!-- PC 테스트 조작 (G2 제스처 대신) -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <button id="btnPrev">◀ 이전 (←)</button>
+          <button id="btnNext">다음 ▶ (→ 또는 R 한 번)</button>
+          <button id="btnR2" class="primary">문장 추가 (R 두 번)</button>
+        </div>
+        <button id="btnSample">예시 주제 "배고픔" 넣기</button>
+      </div>
+      <div class="legend" style="margin-top:8px">PC 테스트: R을 빠르게 두 번 누르면(0.35초 안) 추가됩니다. API 키가 없으면 데모 문장으로 동작합니다.</div>
+    </div>
+
+    <!-- 웹 제어 -->
+    <div class="card" style="margin-bottom:16px">
+      <h2>음성 입력 (한국어)</h2>
+      <div class="row">
+        <button id="btnVoice" class="primary">🎤 말하기 (이븐 mic)</button>
+        <button id="btnG2Connect">👓 G2 화면 연결</button>
+        <input id="koInput" placeholder="또는 한국어 문장을 직접 입력" style="flex:1;min-width:200px" />
+        <button id="btnTranslate">번역</button>
+      </div>
+      <div id="voiceResult" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0" id="sentTitle">주제를 선택하세요</h2>
+        <div class="row">
+          <button id="btnGen" class="primary" disabled>문장 5~10개 생성</button>
+          <button id="btnMore" disabled>더 추가 (R ×2)</button>
+          <button id="btnClear" class="danger" disabled>문장 비우기</button>
+        </div>
+      </div>
+      <div class="status" id="status"></div>
+      <div id="sentList"></div>
+    </div>
+  </section>
+</main>
+
+<div id="settings" class="card settings-pop" style="display:none">
+  <div class="set-head">
+    <h2>GEMINI AI 설정 (무료 키)</h2>
+    <a class="keylink" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">키 발급 ↗</a>
+  </div>
+  <div class="set-label">
+    <span>Gemini API 키 풀 (부하 분산)</span>
+    <span id="keyCount" class="count"></span>
+  </div>
+  <div class="keyinput-row">
+    <div class="keyinput">
+      <input id="apiKey" type="password" placeholder="API 키를 붙여넣으세요" autocomplete="off" />
+      <button id="btnShowKey" class="ghost">보기</button>
+    </div>
+    <button id="btnAddKey" class="addbtn">+ 추가</button>
+  </div>
+  <div id="keyList" class="keylist"></div>
+  <p class="hint">키는 번갈아 사용하고, 오류(한도 초과 등)가 나면 다음 키로 자동 전환합니다. 키는 이 브라우저에만 저장됩니다.</p>
+  <div class="set-label" style="margin-top:6px"><span>모델</span></div>
+  <div class="row" style="margin-bottom:12px"><input id="model" value="gemini-3.5-flash-lite" style="flex:1" /></div>
+  <div class="row" style="justify-content:flex-end">
+    <button id="btnCloseSettings">닫기</button>
+    <button id="btnSaveSettings" class="primary">저장</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORE_KEY = "g2coach.v1";
+  const SET_KEY = "g2coach.settings";
+  const $ = id => document.getElementById(id);
+
+  let state = JSON.parse(localStorage.getItem(STORE_KEY) || '{"topics":[],"activeId":null}');
+  let settings = JSON.parse(localStorage.getItem(SET_KEY) || '{}');
+  settings = {
+    keys: Array.isArray(settings.keys) ? settings.keys.filter(Boolean) : (settings.apiKey ? [settings.apiKey] : []),
+    model: settings.model || "gemini-3.5-flash-lite"
+  };
+  let keyCursor = 0;
+  let busy = false;
+  let cursor = 0;            // 현재 G2 화면에 보이는 문장 번호 (저장하지 않음)
+
+  const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  const activeTopic = () => state.topics.find(t => t.id === state.activeId) || null;
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const setStatus = msg => { $("status").textContent = msg || ""; };
+  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // ---------- 주제 ----------
+  function renderTopics() {
+    const list = $("topicList");
+    list.innerHTML = "";
+    if (!state.topics.length) list.innerHTML = '<div class="empty">주제를 추가해 보세요. 예: 배고픔, 주문하기</div>';
+    state.topics.forEach(t => {
+      const row = document.createElement("div");
+      row.className = "topic" + (t.id === state.activeId ? " active" : "");
+      row.innerHTML = `<span>${escapeHtml(t.name)} <small>· ${t.level} · ${t.sentences.length}개</small></span>`;
+      const del = document.createElement("button");
+      del.textContent = "삭제";
+      del.className = "danger";
+      del.onclick = e => { e.stopPropagation(); deleteTopic(t.id); };
+      row.appendChild(del);
+      row.onclick = () => selectTopic(t.id);
+      list.appendChild(row);
+    });
+    setButtons();
+  }
+
+  function addTopic() {
+    const name = $("newTopic").value.trim();
+    if (!name) return;
+    if (state.topics.some(t => t.name === name)) { setStatus("이미 있는 주제입니다."); return; }
+    const t = { id: uid(), name, level: $("newLevel").value, sentences: [] };
+    state.topics.push(t);
+    state.activeId = t.id; cursor = 0;
+    $("newTopic").value = "";
+    save(); refreshAll(); setStatus("주제를 추가했습니다. 문장을 생성해 보세요.");
+  }
+
+  function deleteTopic(id) {
+    const t = state.topics.find(x => x.id === id);
+    if (!t || !confirm(`"${t.name}" 주제와 문장 ${t.sentences.length}개를 삭제할까요?`)) return;
+    state.topics = state.topics.filter(x => x.id !== id);
+    if (state.activeId === id) state.activeId = null;
+    save(); refreshAll(); setStatus(`"${t.name}" 주제를 삭제했습니다.`);
+  }
+
+  function selectTopic(id) {
+    state.activeId = id; cursor = 0;
+    save(); refreshAll(); setStatus("");
+  }
+
+  // ---------- 문장 목록 (웹) ----------
+  function renderSentences() {
+    const t = activeTopic();
+    $("sentTitle").textContent = t ? `${t.name} (${t.level})` : "주제를 선택하세요";
+    const box = $("sentList");
+    box.innerHTML = "";
+    if (!t) return;
+    if (!t.sentences.length) {
+      box.innerHTML = '<div class="empty">아직 문장이 없습니다. "문장 5~10개 생성"을 누르거나 G2에서 R을 두 번 누르세요.</div>';
+      return;
+    }
+    t.sentences.forEach((s, i) => {
+      const d = document.createElement("div");
+      d.style.cssText = "border-top:1px solid #263040;padding:8px 0;cursor:pointer";
+      d.innerHTML = `<div class="en">${i + 1}. ${escapeHtml(s.en)}</div><div class="ko">${escapeHtml(s.ko)}</div>`;
+      d.onclick = () => { cursor = i; renderHud(); };
+      box.appendChild(d);
+    });
+  }
+
+  // ---------- G2 HUD 렌더링 ----------
+  function renderHud() {
+    const hud = $("hud");
+    queueMicrotask(pushSentenceToGlasses);
+    const t = activeTopic();
+    if (!t) {
+      hud.innerHTML = `<div class="h-msg">주제를 웹에서 선택하세요<br><span style="font-size:12px;color:#2a8a57">왼쪽 목록에서 주제를 고르면 공부가 시작됩니다</span></div>`;
+      return;
+    }
+    if (!t.sentences.length) {
+      hud.innerHTML = `
+        <div class="h-top"><span>${escapeHtml(t.name)} · ${t.level}</span><span>0/0</span></div>
+        <div class="h-msg">문장이 없습니다<br><span style="font-size:13px">R을 두 번 눌러 생성하세요</span></div>
+        <div class="h-foot">R ×2 생성 · 웹에서 주제 관리</div>`;
+      return;
+    }
+    if (cursor >= t.sentences.length) cursor = 0;
+    const s = t.sentences[cursor];
+    hud.innerHTML = `
+      <div class="h-top"><span>${escapeHtml(t.name)} · ${t.level}</span><span>${cursor + 1}/${t.sentences.length}</span></div>
+      <div class="h-en">${escapeHtml(s.en)}</div>
+      <div class="h-ko">${escapeHtml(s.ko)}</div>
+      <div class="h-note">문법 · ${escapeHtml(s.grammar || "-")}</div>
+      <div class="h-note">숙어 · ${escapeHtml(s.idiom || "-")}</div>
+      ${s.similar && s.similar.length ? `<div class="h-sim">유사 · ${escapeHtml(s.similar[0])}</div>` : ""}
+      <div class="h-foot">R ×1 다음 · R ×2 문장 추가 · ← → 이동</div>`;
+  }
+
+  function nextSentence(step) {
+    const t = activeTopic();
+    if (!t || !t.sentences.length) return;
+    cursor = (cursor + step + t.sentences.length) % t.sentences.length;
+    renderHud(); renderSentencesHighlight();
+  }
+
+  function renderSentencesHighlight() {
+    const rows = $("sentList").children;
+    [...rows].forEach((r, i) => r.style.background = i === cursor ? "#0f2a22" : "");
+  }
+
+  function clearTopicSentences() {
+    const t = activeTopic();
+    if (!t || !confirm("이 주제의 문장을 모두 비울까요?")) return;
+    t.sentences = []; cursor = 0; save(); refreshAll();
+  }
+
+  // ---------- 중복 판단 ----------
+  const STOP = new Set(["a","an","the","i","you","he","she","it","we","they","is","am","are","to","of","in","on","for","be","do","my","your","please","can","could","would","will"]);
+  function tokens(s) {
+    return new Set(s.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w && !STOP.has(w)));
+  }
+  function similarity(a, b) {
+    const A = tokens(a), B = tokens(b);
+    if (!A.size || !B.size) return 0;
+    let inter = 0; A.forEach(w => { if (B.has(w)) inter++; });
+    return inter / Math.min(A.size, B.size);
+  }
+  const isDuplicate = (en, list) => list.some(s => similarity(en, s.en) >= 0.6);
+
+  // ---------- 모델 호출 ----------
+  async function callModel(prompt, extraParts = []) {
+    const keys = settings.keys || [];
+    if (!keys.length) return null;
+    let lastErr = "";
+    for (let n = 0; n < keys.length; n++) {
+      const idx = (keyCursor + n) % keys.length;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent?key=${encodeURIComponent(keys[idx])}`;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, ...extraParts] }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
+        if (!res.ok) { lastErr = `키 #${idx + 1} 오류 ${res.status}`; continue; }
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        keyCursor = (idx + 1) % keys.length;   // 다음 요청은 다음 키부터
+        return JSON.parse(text);
+      } catch (e) {
+        lastErr = `키 #${idx + 1} 실패: ${e.message}`;
+      }
+    }
+    throw new Error(lastErr + (keys.length > 1 ? " (모든 키 실패)" : ""));
+  }
+
+  const DEMO_POOL = [
+    { en: "I'm so hungry I could eat a horse.", ko: "배고파서 말이라도 먹을 수 있겠어.", grammar: "so + 형용사 + that 생략 구조", idiom: "could eat a horse: 매우 배고프다", similar: ["I'm starving."] },
+    { en: "Do you have any plans for dinner tonight?", ko: "오늘 저녁에 무슨 계획 있어?", grammar: "any는 의문문에서 '무엇이든'을 뜻함", idiom: "have plans: 약속/계획이 있다", similar: ["Are you free for dinner tonight?"] },
+    { en: "Could I get a table for two, please?", ko: "두 명 자리로 부탁드려요.", grammar: "Could I + 동사원형: 정중한 요청", idiom: "get a table: 자리를 잡다", similar: ["A table for two, please."] },
+    { en: "What would you recommend from the menu?", ko: "메뉴에서 뭘 추천하시나요?", grammar: "would + recommend: 공손한 질문", idiom: "from the menu: 메뉴에서", similar: ["What's good here?"] },
+    { en: "I'd like to order the chicken soup, please.", ko: "치킨 수프로 주문할게요.", grammar: "I'd like to + 동사원형 = I want to 의 정중 표현", idiom: "place an order: 주문하다", similar: ["I'll have the chicken soup."] },
+    { en: "Can I have the bill, please?", ko: "계산서 주세요.", grammar: "Can I have + 명사: 요청 표현", idiom: "the bill, please: 계산 요청", similar: ["Could we get the check, please?"] },
+    { en: "Let's grab something to eat after work.", ko: "퇴근하고 뭐 좀 먹자.", grammar: "let's + 동사원형: 제안", idiom: "grab something to eat: 간단히 먹다", similar: ["Want to get dinner after work?"] },
+    { en: "I haven't eaten since breakfast.", ko: "아침 이후로 아무것도 안 먹었어.", grammar: "현재완료 haven't eaten + since: 계속된 기간", idiom: "since breakfast: 아침 이후로", similar: ["I skipped lunch today."] },
+    { en: "Is it okay if I pay by card?", ko: "카드로 계산해도 될까요?", grammar: "Is it okay if + 주어 + 동사: 허락 확인", idiom: "pay by card: 카드로 결제하다", similar: ["Can I use a credit card?"] },
+    { en: "Could you make it less spicy, please?", ko: "덜 맵게 해 주실 수 있나요?", grammar: "make + 목적어 + 형용사: ~하게 만들다", idiom: "less spicy: 덜 맵게", similar: ["Not too spicy, please."] },
+    { en: "Do you mind if we eat a bit early today?", ko: "오늘 좀 일찍 먹어도 괜찮을까?", grammar: "Do you mind if + 주어 + 과거동사: 허락 구하기", idiom: "eat early: 일찍 먹다", similar: ["Can we have an early dinner?"] },
+    { en: "I'm really in the mood for something warm.", ko: "뭔가 따뜻한 게 정말 먹고 싶어.", grammar: "in the mood for + 명사: ~하고 싶은 기분", idiom: "in the mood for: ~이 당긴다", similar: ["I'm craving something warm."] }
+  ];
+
+  function demoItems(existing, count) {
+    const pool = DEMO_POOL.filter(p => !isDuplicate(p.en, existing));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return pool.slice(0, count);
+  }
+
+  // ---------- 문장 생성 / 추가 ----------
+  async function generate(append) {
+    const t = activeTopic();
+    if (!t || busy) return;
+    busy = true; setButtons();
+    const count = 5 + Math.floor(Math.random() * 6);
+    setStatus(append ? "기존 문장과 겹치지 않는 문장을 추가하는 중…" : "문장을 만드는 중…");
+    try {
+      const existing = t.sentences.map(s => s.en);
+      const prompt = `너는 한국인 학습자를 위한 영어 생활회화 코치다.
+주제: "${t.name}"
+난이도: ${t.level} (초급=짧고 쉬운 문장, 중급=자연스러운 구어 표현과 숙어 포함)
+아래 "기존 문장"과 의미가 거의 같은 문장은 만들지 마라. 표현만 바꾼 문장도 중복이다.
+기존 문장:
+${existing.length ? existing.map(x => "- " + x).join("\n") : "(없음)"}
+
+${count}개의 새 문장을 만들어라. 각 항목은 다음 JSON 객체 형식이다:
+{"en": 영어 문장, "ko": 자연스러운 한국어 뜻, "grammar": 핵심 문법 한 줄, "idiom": 관련 숙어 또는 표현 한 줄, "similar": [유사 영어 문장 1~2개]}
+결과는 JSON 배열만 출력하라.`;
+
+      let items = await callModel(prompt);
+      const usingDemo = items === null;
+      if (usingDemo) items = demoItems(t.sentences, count);
+      if (!Array.isArray(items)) items = [items];
+
+      const added = [];
+      for (const it of items) {
+        const en = String(it.en || "").trim();
+        if (!en) continue;
+        if (isDuplicate(en, t.sentences) || isDuplicate(en, added)) continue;
+        added.push({
+          en,
+          ko: String(it.ko || ""),
+          grammar: String(it.grammar || ""),
+          idiom: String(it.idiom || ""),
+          similar: Array.isArray(it.similar) ? it.similar.slice(0, 2).map(String) : []
+        });
+      }
+      const wasEmpty = t.sentences.length === 0;
+      t.sentences.push(...added);
+      if (wasEmpty && added.length) cursor = 0;
+      save(); refreshAll();
+      setStatus(`${usingDemo ? "[데모 모드] " : ""}${added.length}개 추가됨 (중복 제외 ${items.length - added.length}개)` + (usingDemo && added.length === 0 ? " · 데모 문장을 모두 써서 더 없습니다." : ""));
+    } catch (e) {
+      setStatus("오류: " + e.message);
+    } finally {
+      busy = false; setButtons();
+    }
+  }
+
+  function setButtons() {
+    const has = !!activeTopic();
+    $("btnGen").disabled = busy || !has;
+    $("btnMore").disabled = busy || !has;
+    $("btnClear").disabled = !has;
+  }
+
+  // ---------- 음성 / 번역 (웹) ----------
+  async function translateKo(text) {
+    if (!text.trim()) return;
+    $("voiceResult").innerHTML = '<div class="empty">번역 중…</div>';
+    try {
+      const prompt = `다음 한국어 말을 일상 회화에 쓰는 자연스러운 영어로 번역하고, 학습용 설명을 붙여라.
+한국어: "${text}"
+JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar": 문법 한 줄, "idiom": 숙어 또는 표현 한 줄, "similar": [유사 문장 1~2개]}`;
+      let r = await callModel(prompt);
+      if (r === null) r = { en: "[DEMO] " + text, ko: text, grammar: "데모", idiom: "데모", similar: [] };
+      if (Array.isArray(r)) r = r[0] || {};
+      if (window.G2 && window.G2.isConnected()) window.G2.show(translationText(r, text), true);
+      $("voiceResult").innerHTML = `
+        <div class="en">${escapeHtml(r.en || "")}</div>
+        <div class="ko">${escapeHtml(r.ko || text)}</div>
+        <div style="font-size:13px;margin-top:4px">문법 · ${escapeHtml(r.grammar || "-")}</div>
+        <div style="font-size:13px">숙어 · ${escapeHtml(r.idiom || "-")}</div>`;
+    } catch (e) {
+      $("voiceResult").innerHTML = `<div class="empty">오류: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  // ---------- 이븐 G2 화면 / 이븐 mic 연결 ----------
+  const clip = (s, n) => { s = String(s || "-"); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+  function glassesSentenceText(t, s, idx) {
+    return [
+      `[${t.name} · ${t.level} ${idx + 1}/${t.sentences.length}]`,
+      clip(s.en, 60),
+      clip(s.ko, 40),
+      "문법: " + clip(s.grammar, 44),
+      "숙어: " + clip(s.idiom, 44)
+    ].join("\n");
+  }
+  function translationText(r, original) {
+    return [
+      "[번역]",
+      clip(r.en || original, 60),
+      clip(r.ko || original, 40),
+      "문법: " + clip(r.grammar, 44),
+      "숙어: " + clip(r.idiom, 44)
+    ].join("\n");
+  }
+  function pushSentenceToGlasses() {
+    if (!window.G2 || !window.G2.isConnected()) return;
+    const t = activeTopic();
+    if (!t) return;
+    if (!t.sentences.length) {
+      window.G2.show(`주제 "${t.name}"\nR 두 번: 문장 생성`);
+      return;
+    }
+    window.G2.show(glassesSentenceText(t, t.sentences[cursor], cursor));
+  }
+
+  function setVoiceBtn(on) {
+    $("btnVoice").textContent = on ? "⏹ 멈추기" : "🎤 말하기 (이븐 mic)";
+  }
+
+  let micOn = false;
+
+  function pcmToWav(samples, rate) {
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE");
+    w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, samples[i], true);
+    return buf;
+  }
+  function bytesToBase64(u8) {
+    let s = "";
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  // 안경 마이크로 받은 한 문장(PCM 16kHz)을 Gemini로 한국어 받아쓰기
+  async function transcribePcm(pcm) {
+    const b64 = bytesToBase64(new Uint8Array(pcmToWav(pcm, 16000)));
+    const prompt = `이 오디오는 한국어 말소리입니다. 들리는 한국어 말을 그대로 받아 적으세요. JSON 객체 하나로만 출력: {"text": "받아 적은 한국어"}. 말이 없거나 잡음뿐이면 {"text": ""}.`;
+    const r = await callModel(prompt, [{ inlineData: { mimeType: "audio/wav", data: b64 } }]);
+    if (r === null) throw new Error("API 키를 먼저 등록하세요 (⚙ 설정 · API 키 넣기)");
+    const obj = Array.isArray(r) ? r[0] : r;
+    return String((obj && obj.text) || "").trim();
+  }
+
+  async function onGlassesSegment(pcm) {
+    setStatus("안경 음성 인식 중…");
+    try {
+      const text = await transcribePcm(pcm);
+      if (!text) { setStatus("말소리를 찾지 못했습니다. 다시 말해 보세요."); return; }
+      $("koInput").value = text;
+      await translateKo(text);
+      setStatus(micOn ? "이븐 mic 듣는 중…" : "번역 완료");
+    } catch (e) {
+      setStatus("음성 인식 오류: " + e.message);
+    }
+  }
+
+  async function startVoice() {
+    if (micOn) { await stopVoice(); return; }
+    if (!window.G2) { startBrowserVoice(); return; }   // 이븐 SDK를 못 불러온 PC 환경
+    try {
+      micOn = true; setVoiceBtn(true);
+      await window.G2.startListening(onGlassesSegment);
+      window.G2.show("듣는 중...");
+      setStatus("이븐 mic 듣는 중… 말을 마치면 자동으로 번역합니다. 다시 누르면 멈춥니다.");
+    } catch (e) {
+      micOn = false; setVoiceBtn(false);
+      setStatus("이븐 mic 시작 실패: " + (e && e.message ? e.message : e));
+    }
+  }
+
+  async function stopVoice() {
+    micOn = false; setVoiceBtn(false);
+    if (window.G2) await window.G2.stopListening();
+    setStatus("이븐 mic 멈춤");
+    pushSentenceToGlasses();
+  }
+
+  function startBrowserVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { setStatus("이 브라우저는 음성 인식을 지원하지 않습니다. 직접 입력해 주세요."); return; }
+    const rec = new SR();
+    rec.lang = "ko-KR";
+    rec.interimResults = false;
+    rec.onresult = e => {
+      const text = e.results[0][0].transcript;
+      $("koInput").value = text;
+      translateKo(text);
+    };
+    rec.onerror = e => setStatus("음성 인식 오류: " + e.error);
+    rec.start();
+    setStatus("말씀해 주세요… (PC 브라우저 마이크)");
+  }
+
+  $("btnG2Connect").onclick = async () => {
+    if (!window.G2) { setStatus("이븐 SDK를 불러오지 못했습니다. 인터넷 연결을 확인하세요."); return; }
+    try {
+      await window.G2.connect();
+      setStatus("이븐 G2 화면 연결됨");
+      pushSentenceToGlasses();
+    } catch (e) {
+      setStatus("G2 연결 실패: " + (e && e.message ? e.message : e));
+    }
+  };
+
+  // ---------- 설정 / 확대 ----------
+  const maskKey = k => k.length <= 10 ? "••••" : k.slice(0, 4) + "••••" + k.slice(-4);
+  function persistSettings() { localStorage.setItem(SET_KEY, JSON.stringify(settings)); }
+
+  function renderKeyList() {
+    const box = $("keyList");
+    box.innerHTML = "";
+    $("keyCount").textContent = settings.keys.length ? `${settings.keys.length}개 등록됨` : "등록된 키 없음";
+    if (!settings.keys.length) {
+      box.innerHTML = '<div class="hint">아직 등록된 키가 없습니다. 키를 추가하면 실제 문장을 만듭니다.</div>';
+      return;
+    }
+    settings.keys.forEach((k, i) => {
+      const row = document.createElement("div");
+      row.className = "keyrow";
+      row.innerHTML = `<span class="keybadge">#${i + 1}</span><span class="keytxt">${escapeHtml(maskKey(k))}</span><button class="xbtn" data-i="${i}" title="삭제">×</button>`;
+      box.appendChild(row);
+    });
+    box.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.i);
+      if (!confirm(`키 #${i + 1}를 삭제할까요?`)) return;
+      settings.keys.splice(i, 1); persistSettings(); renderKeyList();
+    });
+  }
+
+  function addKeyFromInput() {
+    const k = $("apiKey").value.trim();
+    if (!k) return false;
+    if (settings.keys.includes(k)) { setStatus("이미 등록된 키입니다."); return false; }
+    settings.keys.push(k); persistSettings();
+    $("apiKey").value = "";
+    renderKeyList();
+    return true;
+  }
+
+  function openSettings(show) {
+    $("settings").style.display = show ? "block" : "none";
+    if (show) window.scrollTo({ top: 0, behavior: "smooth" });
+    $("model").value = settings.model;
+    $("apiKey").value = "";
+    renderKeyList();
+  }
+
+  function refreshAll() {
+    renderTopics(); renderSentences(); renderHud(); renderSentencesHighlight();
+  }
+
+  // ---------- R1 링 시뮬레이션 (PC: R 키) ----------
+  // 한 번 누름 = 다음 문장, 두 번 누름 = 문장 추가(없으면 생성)
+  let rTaps = 0, rTimer = null;
+  function handleRTap() {
+    rTaps++;
+    clearTimeout(rTimer);
+    rTimer = setTimeout(() => {
+      const taps = rTaps; rTaps = 0;
+      if (taps >= 2) {
+        const t = activeTopic();
+        if (!t) { setStatus("먼저 웹에서 주제를 선택하세요."); return; }
+        generate(t.sentences.length > 0);
+      } else {
+        nextSentence(1);
+      }
+    }, 350);
+  }
+
+  // ---------- 이벤트 ----------
+  $("btnAddTopic").onclick = addTopic;
+  $("newTopic").addEventListener("keydown", e => { if (e.key === "Enter") addTopic(); });
+  $("btnGen").onclick = () => generate(false);
+  $("btnMore").onclick = () => generate(true);
+  $("btnClear").onclick = clearTopicSentences;
+  $("btnVoice").onclick = startVoice;
+  $("btnTranslate").onclick = () => translateKo($("koInput").value);
+  $("koInput").addEventListener("keydown", e => { if (e.key === "Enter") translateKo($("koInput").value); });
+  $("btnSettings").onclick = () => openSettings(true);
+  $("btnCloseSettings").onclick = () => openSettings(false);
+  $("btnAddKey").onclick = () => { addKeyFromInput(); };
+  $("apiKey").addEventListener("keydown", e => { if (e.key === "Enter") addKeyFromInput(); });
+  $("btnShowKey").onclick = () => {
+    const f = $("apiKey");
+    f.type = f.type === "password" ? "text" : "password";
+    $("btnShowKey").textContent = f.type === "password" ? "보기" : "숨기기";
+  };
+  $("btnSaveSettings").onclick = () => {
+    addKeyFromInput();
+    settings.model = $("model").value.trim() || "gemini-3.5-flash-lite";
+    persistSettings();
+    openSettings(false);
+    setStatus(`설정을 저장했습니다. (키 ${settings.keys.length}개)`);
+  };
+  $("zoom").onchange = () => {
+    $("glassScale").style.transform = `scale(${$("zoom").value})`;
+    $("glassScale").style.marginBottom = `${(Number($("zoom").value) - 1) * 350}px`;
+  };
+  $("zoom").onchange();
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && $("settings").style.display === "block") { openSettings(false); return; }
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.key === "ArrowRight") { nextSentence(1); return; }
+    if (e.key === "ArrowLeft") { nextSentence(-1); return; }
+    if (e.key.toLowerCase() === "r" && !e.repeat) handleRTap();
+  });
+
+  $("btnPrev").onclick = () => nextSentence(-1);
+  $("btnNext").onclick = () => nextSentence(1);
+  $("btnR2").onclick = () => {
+    const t = activeTopic();
+    if (!t) { setStatus("먼저 주제를 선택하세요."); return; }
+    generate(t.sentences.length > 0);
+  };
+  $("btnSample").onclick = () => {
+    if (state.topics.some(t => t.name === "배고픔")) { selectTopic(state.topics.find(t => t.name === "배고픔").id); return; }
+    $("newTopic").value = "배고픔"; $("newLevel").value = "초급"; addTopic();
+  };
+
+  refreshAll();
+})();
+</script>
+<script type="module">
+// 이븐 G2 SDK 연결: 화면 표시(텍스트 컨테이너) + 안경 마이크(PCM)
+// 참고 코드(even_g2_english)의 흐름을 따름: waitForEvenAppBridge → createStartUpPageContainer(1회) → audioControl(Glasses)
+import * as EvenSDK from "https://esm.sh/@evenrealities/even_hub_sdk";
+
+const SAMPLE_RATE = 16000;
+const GAIN = 2;              // 안경 마이크 입력 증폭
+const SPEECH_RMS = 0.02;     // 말소리 시작 기준 (안경 마이크 감도에 따라 조절)
+const SILENCE_MS = 700;      // 이 시간 조용하면 한 문장 끝으로 판단
+const MAX_SEGMENT_MS = 12000;
+const MIN_SEGMENT_MS = 400;
+
+let bridge = null;
+let startupTried = false;
+let eventBound = false;
+let listening = false;
+let onSegment = null;
+let segChunks = [];
+let segMs = 0, speaking = false, silentMs = 0;
+let lastShown = "";
+
+function makePayload(content) {
+  const prop = { containerID: 1, containerName: "live_sub", xPosition: 40, yPosition: 150, width: 560, height: 190, content, isEventCapture: 1 };
+  const textObj = typeof EvenSDK.TextContainerProperty === "function" ? new EvenSDK.TextContainerProperty(prop) : prop;
+  return typeof EvenSDK.CreateStartUpPageContainer === "function"
+    ? new EvenSDK.CreateStartUpPageContainer({ containerTotalNum: 1, textObject: [textObj] })
+    : { containerTotalNum: 1, textObject: [textObj] };
+}
+
+async function connect() {
+  if (!bridge) bridge = await EvenSDK.waitForEvenAppBridge();
+  if (!startupTried) {            // 시작 페이지는 세션당 1회만 생성 가능
+    startupTried = true;
+    try { await bridge.createStartUpPageContainer(makePayload("G2 English Coach 준비 중")); }
+    catch (e) { console.warn("createStartUpPageContainer 실패:", e); }
+  }
+  return bridge;
+}
+
+async function show(text, force = false) {
+  if (!bridge) return;
+  if (!force && text === lastShown) return;
+  lastShown = text;
+  const plain = { containerID: 1, containerName: "live_sub", contentOffset: 0, contentLength: text.length, content: text };
+  try {
+    if (typeof bridge.textContainerUpgrade === "function") {
+      const obj = typeof EvenSDK.TextContainerUpgrade === "function" ? new EvenSDK.TextContainerUpgrade(plain) : plain;
+      await bridge.textContainerUpgrade(obj);
+    } else if (typeof bridge.updatePageContainer === "function") {
+      await bridge.updatePageContainer(makePayload(text));
+    }
+  } catch (e) { console.warn("G2 화면 전송 실패:", e); }
+}
+
+function finish() {
+  speaking = false;
+  const chunks = segChunks, ms = segMs;
+  segChunks = []; segMs = 0; silentMs = 0;
+  if (ms < MIN_SEGMENT_MS || !onSegment) return;
+  const total = chunks.reduce((a, c) => a + c.length, 0);
+  const all = new Int16Array(total);
+  let o = 0;
+  for (const c of chunks) { all.set(c, o); o += c.length; }
+  onSegment(all);
+}
+
+function onFrame(pcm) {
+  const u8 = pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm);
+  const n = u8.byteLength >> 1;
+  if (!n) return;
+  const dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
+  const x = new Int16Array(n);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    let v = dv.getInt16(i * 2, true) * GAIN;
+    if (v > 32767) v = 32767; else if (v < -32768) v = -32768;
+    x[i] = v; sum += v * v;
+  }
+  const rms = Math.sqrt(sum / n) / 32768;
+  const ms = n * 1000 / SAMPLE_RATE;
+  if (rms > SPEECH_RMS) {
+    if (!speaking) { speaking = true; segChunks = []; segMs = 0; }
+    segChunks.push(x); segMs += ms; silentMs = 0;
+  } else if (speaking) {
+    segChunks.push(x); segMs += ms; silentMs += ms;
+    if (silentMs >= SILENCE_MS) finish();
+  }
+  if (speaking && segMs >= MAX_SEGMENT_MS) finish();
+}
+
+async function startListening(cb) {
+  await connect();
+  onSegment = cb;
+  if (!eventBound) {
+    bridge.onEvenHubEvent((ev) => {
+      const pcm = ev && ev.audioEvent && ev.audioEvent.audioPcm;
+      if (pcm && listening) onFrame(pcm);
+    });
+    eventBound = true;
+  }
+  await bridge.audioControl(true, EvenSDK.AudioInputSource.Glasses);
+  speaking = false; segChunks = []; segMs = 0; silentMs = 0;
+  listening = true;
+}
+
+async function stopListening() {
+  if (!listening) return;
+  listening = false;
+  if (speaking) finish();
+  try { await bridge.audioControl(false); } catch (e) { console.warn("audioControl(false) 실패:", e); }
+}
+
+window.G2 = {
+  connect: async () => { await connect(); return true; },
+  isConnected: () => !!bridge,
+  show: (text, force) => show(text, force),
+  startListening,
+  stopListening,
+  isListening: () => listening
+};
+</script>
+</body>
+</html>
