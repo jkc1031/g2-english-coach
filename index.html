@@ -95,7 +95,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.14</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.15</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -689,27 +689,33 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     }
     throw new Error(lastErr || "음성 생성 실패");
   }
-  // 기본 문장 → 유사 문장 순서로 한 문장씩 재생 (다른 문장으로 넘기면 이전 재생은 멈춤)
-  // 기본 문장 → 유사 문장 순서로 한 문장씩 재생 (다른 문장으로 넘기면 이전 재생은 멈춤)
+  // 본 문장 → 유사1 → 유사2 순서로 전부 재생. 음성은 미리 한꺼번에 준비하고,
+  // 한 문장이 실패해도 나머지는 계속 읽는다.
   async function speakEnglish(texts) {
     if (!listenOn) return;
     const myId = ++playId;
     player.pause();
-    for (const text of texts.filter(Boolean)) {
-      try {
-        const url = await fetchEnglishAudio(text);
-        if (myId !== playId || !listenOn) return;
-        await new Promise((resolve, reject) => {
-          player.onended = resolve;
-          player.onerror = () => reject(new Error("재생할 수 없습니다."));
-          player.src = url;
-          player.play().catch(reject);
-        });
-      } catch (e) {
-        if (myId === playId) setStatus("듣기 오류: " + e.message);
-        return;
-      }
+    const lines = texts.filter(Boolean);
+    const jobs = lines.map(t => fetchEnglishAudio(t).then(url => ({ url }), e => ({ err: e.message })));
+    for (const job of jobs) {
+      const r = await job;
+      if (myId !== playId || !listenOn) return;
+      if (r.err) { setStatus("듣기 오류: " + r.err); continue; }
+      await playOnce(r.url);
+      if (myId !== playId || !listenOn) return;
     }
+  }
+  // 한 문장을 끝까지 재생하고 끝나면 resolve (멈춤 대비 안전 시간 포함)
+  function playOnce(url) {
+    return new Promise(resolve => {
+      let done = false, guard = null;
+      const finish = () => { if (done) return; done = true; clearTimeout(guard); resolve(); };
+      guard = setTimeout(finish, 30000);
+      player.onended = finish;
+      player.onerror = () => { setStatus("재생 오류: 음성을 틀 수 없습니다."); finish(); };
+      player.src = url;
+      player.play().catch(e => { setStatus("재생 오류: " + e.message); finish(); });
+    });
   }
   function speakSentence(s) {
     if (!s || s.prompt) return;
