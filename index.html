@@ -102,7 +102,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.24</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.25</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -150,7 +150,7 @@
         <h2 style="margin:0" id="sentTitle">주제를 선택하세요</h2>
         <div class="row">
           <button id="btnGen" class="primary" disabled>문장 5~10개 생성</button>
-          <button id="btnConvert" disabled>대화 형식으로 전환</button>
+          <button id="btnDialog">💬 대화 형식 ON</button>
           <button id="btnClear" class="danger" disabled>문장 비우기</button>
         </div>
       </div>
@@ -281,7 +281,7 @@
       d.style.cssText = "border-top:1px solid #263040;padding:8px 0;cursor:pointer";
       d.innerHTML = s.prompt
         ? `<div class="en">${i + 1}. [프롬프트] ${escapeHtml(s.en)}</div>`
-        : `<div class="en">${i + 1}. ${escapeHtml(s.en)}</div><div class="ko">${escapeHtml(s.ko)}</div>` + (s.dialog
+        : `<div class="en">${i + 1}. ${escapeHtml(s.en)}</div><div class="ko">${escapeHtml(s.ko)}</div>` + (s.dialog && settings.showDialog !== false
             ? `<div class="ko">↳ 나: ${escapeHtml(s.dialog.reply.en)}</div><div class="ko">↳ 상대: ${escapeHtml(s.dialog.follow.en)}</div>`
             : `<div class="ko" style="color:#b45309">대화 형식 전환 전</div>`);
       d.onclick = () => { cursor = i; renderHud(); const at = activeTopic(); speakSentence(at && at.sentences[i]); };
@@ -328,7 +328,8 @@
         <div class="h-foot">R ×1 다음 · ← → 이동</div>`;
       return;
     }
-    const body = s.dialog ? `
+    const useDialog = s.dialog && settings.showDialog !== false;
+    const body = useDialog ? `
       <div class="h-line"><span class="h-lab">상대</span>${escapeHtml(s.en)}</div>
       <div class="h-ko">(${escapeHtml(s.ko)})</div>
       <div class="h-line"><span class="h-lab">나</span>${escapeHtml(s.dialog.reply.en)}</div>
@@ -337,7 +338,7 @@
       <div class="h-ko">(${escapeHtml(s.dialog.follow.ko)})</div>` : `
       <div class="h-line">${escapeHtml(s.en)}</div>
       <div class="h-ko">(${escapeHtml(s.ko)})</div>
-      <div class="h-note" style="color:#2a8a57">대화 형식 전환 전 · 웹에서 "대화 형식으로 전환"</div>`;
+      ${s.dialog ? "" : '<div class="h-note" style="color:#2a8a57">대화 형식 전환 전 · 웹에서 대화 형식 ON</div>'}`;
     const extra = settings.showExtra ? `
       ${s.grammar ? `<div class="h-note">문법 · ${escapeHtml(s.grammar)}</div>` : ""}
       ${s.idiom ? `<div class="h-note">숙어 · ${escapeHtml(s.idiom)}</div>` : ""}
@@ -577,7 +578,10 @@ JSON 배열만 출력: [{"id": 입력 id, "reply": {"en": 내 대답, "ko": 뜻}
     const has = !!t;
     $("btnGen").disabled = busy || !has;
     $("btnClear").disabled = !has;
-    $("btnConvert").disabled = busy || !has || !t.sentences.some(x => !x.prompt && !x.dialog);
+    $("btnDialog").disabled = !has;
+    const dOn = settings.showDialog !== false;
+    $("btnDialog").textContent = `💬 대화 형식 ${dOn ? "ON" : "OFF"}`;
+    $("btnDialog").classList.toggle("primary", dOn);
   }
 
   // ---------- 음성 / 번역 (웹) ----------
@@ -608,12 +612,13 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   function glassesSentenceText(t, s, idx) {
     if (s.prompt) return `[${t.name} · 프롬프트 ${idx + 1}/${t.sentences.length}]\n` + String(s.en || "");
     const head = `[${t.name} · ${t.level} ${idx + 1}/${t.sentences.length}]`;
-    const lines = s.dialog
+    const useDialog = s.dialog && settings.showDialog !== false;
+    const lines = useDialog
       ? [head,
          "상대: " + clip(s.en, 60), "(" + clip(s.ko, 40) + ")",
          "나: " + clip(s.dialog.reply.en, 60), "(" + clip(s.dialog.reply.ko, 40) + ")",
          "상대: " + clip(s.dialog.follow.en, 60), "(" + clip(s.dialog.follow.ko, 40) + ")"]
-      : [head, clip(s.en, 60), "(" + clip(s.ko, 40) + ")", "(대화 형식 전환 전)"];
+      : [head, clip(s.en, 60), "(" + clip(s.ko, 40) + ")", ...(s.dialog ? [] : ["(대화 형식 전환 전)"])];
     if (settings.showExtra) {
       lines.push("문법: " + clip(s.grammar, 44), "숙어: " + clip(s.idiom, 44));
       simList(s).forEach((x, i) => lines.push("유사" + (i + 1) + ": " + x.en + (x.ko ? " (" + x.ko + ")" : "")));
@@ -825,12 +830,12 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       player.play().catch(e => { setStatus("재생 오류: " + e.message); finish(); });
     });
   }
-  // 문법·숙어 설명은 제외하고, 영어 문장만 순서대로 읽는다: 본문 → 대화(내 대답 → 상대 질문) → 유사 문장
+  // 화면에 보이는 영어 문장만 순서대로 읽는다: 본문 → 대화(ON일 때) → 유사 문장(유사 보기 ON일 때)
   function speakSentence(s) {
     if (!s || s.prompt) return;
     const lines = [s.en];
-    if (s.dialog) lines.push(s.dialog.reply.en, s.dialog.follow.en);
-    lines.push(...simList(s).map(x => x.en));
+    if (s.dialog && settings.showDialog !== false) lines.push(s.dialog.reply.en, s.dialog.follow.en);
+    if (settings.showExtra) lines.push(...simList(s).map(x => x.en));
     speakEnglish(lines);
   }
   $("btnListen").onclick = () => {
@@ -857,7 +862,18 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   $("newTopic").addEventListener("keydown", e => { if (e.key === "Enter") addTopic(); });
   $("btnGen").onclick = () => generate(false);
   $("btnClear").onclick = clearTopicSentences;
-  $("btnConvert").onclick = convertToDialog;
+  $("btnDialog").onclick = () => {
+    settings.showDialog = settings.showDialog === false;   // 기본 ON → 누르면 OFF, 다시 누르면 ON
+    persistSettings(); refreshAll();
+    const t = activeTopic();
+    if (settings.showDialog && t && t.sentences.some(x => !x.prompt && !x.dialog)) {
+      if (hasKey()) convertToDialog();
+      else setStatus("대화 형식 ON · 옛 문장을 대화로 바꾸려면 API 키를 등록하세요.");
+    } else {
+      setStatus(`대화 형식 ${settings.showDialog ? "ON" : "OFF"}`);
+    }
+  };
+  $("optExtra").onchange = () => { settings.showExtra = $("optExtra").checked; persistSettings(); refreshAll(); };
   $("btnClosePrompt").onclick = closePrompt;
   $("btnSavePrompt").onclick = savePrompt;
   $("btnTranslate").onclick = () => translateKo($("koInput").value);
