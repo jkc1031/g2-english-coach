@@ -29,6 +29,13 @@
   .status { font-size:12px; color:var(--sub); min-height:16px; margin-top:8px; }
   .en { font-weight:600; }
   .ko { color:var(--sub); }
+  #hud.no-ko .h-ko { display:none; }
+  .setgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+  .setgroup { border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:12px; }
+  .setgroup-title { font-weight:600; margin-bottom:8px; }
+  .setbtns { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .setcheck { display:flex; align-items:center; gap:6px; margin:6px 0; font-size:14px; }
+  .setnote { margin:6px 0 0; font-size:12px; opacity:0.7; line-height:1.5; }
 
   /* ===== Even G2 화면 시뮬레이터: 640 x 350 px, 검정 배경, 녹색 글자 ===== */
   .glass-wrap { display:flex; flex-direction:column; align-items:center; gap:8px; }
@@ -99,10 +106,34 @@
   </section>
 
   <section>
+    <!-- 표시 · 듣기 설정 (한 곳에 모음) -->
+    <div class="card" style="margin-bottom:16px">
+      <h2 style="margin:0 0 12px">표시 · 듣기 설정</h2>
+      <div class="setgrid">
+        <div class="setgroup">
+          <div class="setgroup-title">🎧 듣기</div>
+          <div class="setbtns">
+            <button id="btnListen">🔊 듣기모드 OFF</button>
+            <button id="btnLoop">🔁 카드 반복 OFF</button>
+          </div>
+          <p class="setnote">듣기모드를 켠 뒤 카드 반복을 켜면, 지금 카드를 1초 간격으로 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요.</p>
+        </div>
+        <div class="setgroup">
+          <div class="setgroup-title">📺 화면 (G2 · 웹)</div>
+          <div class="setbtns">
+            <button id="btnDialog">💬 대화 형식 ON</button>
+            <button id="btnKo">🇰🇷 한글 ON</button>
+          </div>
+          <label class="setcheck"><input type="checkbox" id="optExtra" style="width:auto" /> 문법 · 숙어 · 유사 문장 보여주기</label>
+          <p class="setnote">유사 문장은 이 옵션이 켜졌을 때만 화면과 듣기에 나옵니다.</p>
+        </div>
+      </div>
+    </div>
+
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.25</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.28</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -128,7 +159,6 @@
         <div class="row">
           <button id="btnPrev">◀ 이전 (←)</button>
           <button id="btnNext">다음 ▶ (→ 또는 R 한 번)</button>
-          <button id="btnListen">🔊 듣기모드 OFF</button>
         </div>
         <button id="btnSample">예시 주제 "배고픔" 넣기</button>
       </div>
@@ -150,7 +180,6 @@
         <h2 style="margin:0" id="sentTitle">주제를 선택하세요</h2>
         <div class="row">
           <button id="btnGen" class="primary" disabled>문장 5~10개 생성</button>
-          <button id="btnDialog">💬 대화 형식 ON</button>
           <button id="btnClear" class="danger" disabled>문장 비우기</button>
         </div>
       </div>
@@ -178,8 +207,6 @@
   </div>
   <div id="keyList" class="keylist"></div>
   <p class="hint">키는 번갈아 사용하고, 오류(한도 초과 등)가 나면 다음 키로 자동 전환합니다. 키는 이 브라우저에만 저장됩니다.</p>
-  <div class="set-label" style="margin-top:6px"><span>화면 표시</span></div>
-  <label class="row" style="margin-bottom:12px;color:var(--sub);font-size:14px"><input type="checkbox" id="optExtra" style="width:auto" /> 문법 · 숙어 · 유사 문장 보여주기 (기본 끔)</label>
   <div class="set-label" style="margin-top:6px"><span>모델</span></div>
   <div class="row" style="margin-bottom:12px"><input id="model" value="gemini-3.5-flash-lite" style="flex:1" /></div>
   <div class="row" style="justify-content:flex-end">
@@ -328,6 +355,7 @@
         <div class="h-foot">R ×1 다음 · ← → 이동</div>`;
       return;
     }
+    hud.classList.toggle("no-ko", settings.showKo === false);
     const useDialog = s.dialog && settings.showDialog !== false;
     const body = useDialog ? `
       <div class="h-line"><span class="h-lab">상대</span>${escapeHtml(s.en)}</div>
@@ -621,6 +649,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       : [head, clip(s.en, 60), "(" + clip(s.ko, 40) + ")", ...(s.dialog ? [] : ["(대화 형식 전환 전)"])];
     if (settings.showExtra) {
       lines.push("문법: " + clip(s.grammar, 44), "숙어: " + clip(s.idiom, 44));
+      if (settings.showKo === false) for (let i = lines.length - 1; i >= 0; i--) if (/^\(/.test(lines[i])) lines.splice(i, 1);
       simList(s).forEach((x, i) => lines.push("유사" + (i + 1) + ": " + x.en + (x.ko ? " (" + x.ko + ")" : "")));
     }
     return lines.join("\n");
@@ -703,7 +732,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
 
   function refreshAll() {
-    renderTopics(); renderSentences(); renderHud(); renderSentencesHighlight();
+    renderTopics(); renderSentences(); renderHud(); renderSentencesHighlight(); paintToggles();
   }
 
   // ---------- R1 링 시뮬레이션 (PC: R 키) ----------
@@ -816,7 +845,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       listenNote = `${i + 1}/${lines.length} 재생 중`; paintListen();
       await playOnce(url);
     }
-    if (myId === playId) { listenNote = "완료"; paintListen(); }
+    if (myId === playId) { listenNote = "완료"; paintListen(); if (lines.length && listenOn && settings.loopOn) replayCard(); }
   }
   // 한 문장을 끝까지 재생하고 끝나면 resolve (멈춤 대비 안전 시간 포함)
   function playOnce(url) {
@@ -838,6 +867,33 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     if (settings.showExtra) lines.push(...simList(s).map(x => x.en));
     speakEnglish(lines);
   }
+  // 반복: 주제(챕터)의 문장을 처음부터 끝까지 계속 이어서 듣기 / 한글 해석 숨기기
+  function paintToggles() {
+    const lo = !!settings.loopOn, ko = settings.showKo !== false;
+    $("btnLoop").textContent = `🔁 카드 반복 ${lo ? "ON" : "OFF"}`;
+    $("btnLoop").classList.toggle("primary", lo);
+    $("btnKo").textContent = `🇰🇷 한글 ${ko ? "ON" : "OFF"}`;
+    $("btnKo").classList.toggle("primary", ko);
+  }
+  // 카드 반복: 같은 카드를 1초 쉬고 계속 다시 읽는다. 다음 카드는 사용자가 다음 버튼(R 한 번)으로 넘긴다.
+  function replayCard() {
+    const id = playId;
+    setTimeout(() => {
+      if (id !== playId || !listenOn || !settings.loopOn) return;
+      const t = activeTopic(); if (!t || !t.sentences.length) return;
+      speakSentence(t.sentences[cursor]);
+    }, 1000);
+  }
+  $("btnLoop").onclick = () => {
+    settings.loopOn = !settings.loopOn;
+    persistSettings(); paintToggles();
+    setStatus(`카드 반복 ${settings.loopOn ? "ON · 지금 카드를 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요" : "OFF"}`);
+  };
+  $("btnKo").onclick = () => {
+    settings.showKo = settings.showKo === false;
+    persistSettings(); refreshAll();
+    setStatus(`한글 해석 ${settings.showKo === false ? "OFF" : "ON"}`);
+  };
   $("btnListen").onclick = () => {
     listenOn = !listenOn;
     localStorage.setItem("g2ec_listen", listenOn ? "on" : "off");
@@ -856,6 +912,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     }
   };
   paintListen();
+  paintToggles();
 
   // ---------- 이벤트 ----------
   $("btnAddTopic").onclick = addTopic;
