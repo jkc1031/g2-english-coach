@@ -3,21 +3,15 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.72</title>
+<title>G2 English Coach v1.0.73</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
   header { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
   header h1 { font-size:16px; margin:0; }
-  main { display:grid; grid-template-columns: 300px 1fr; gap:16px; padding:16px; max-width:1200px; margin:0 auto; }
-  #secSituation { order: 1; }
-  #secHud { order: 2; }
-  @media (max-width:900px){ 
-    main { grid-template-columns:1fr; padding:10px; gap:12px; } 
-    #secHud { order: 1; } /* 스마트폰 최상단에 안경 HUD 화면 우선 배치 */
-    #secSituation { order: 2; } /* 스몰톡 상황실은 HUD 아래로 배치 */
-  }
+  main { display:flex; flex-direction:column; gap:16px; padding:16px; max-width:860px; margin:0 auto; }
+  @media (max-width:900px){ main { padding:10px; gap:12px; } }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
   h2 { font-size:13px; color:var(--sub); text-transform:uppercase; letter-spacing:.05em; margin:0 0 10px; }
   button { font:inherit; color:var(--txt); background:#1d2431; border:1px solid var(--line); border-radius:10px; padding:7px 12px; cursor:pointer; }
@@ -124,15 +118,38 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.72</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.73</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
 <main>
-  <!-- 왼쪽: 주제 & 세부 상황 관리 (트리형 스몰톡 상황실) -->
+  <!-- 1. 이븐 G2 스마트안경 HUD 화면 (640 × 350) -->
+  <section id="secHud" class="card">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">👓 Even G2 안경 화면 (640 × 350)</h2>
+      <span class="live-dot" style="font-size:12px;color:var(--acc)">안경 디스플레이 실시간 연동 중</span>
+    </div>
+
+    <!-- 640 × 350 그린 디스플레이 뷰포트 -->
+    <div id="hud"></div>
+
+    <!-- Even R1 링 3대 터치 컨트롤 가이드 바 -->
+    <div class="card" style="background:#0a0d14;border:1px solid #1e293b;padding:12px;border-radius:10px;margin-top:12px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="margin:0;color:#94a3b8;font-size:12px">💍 Even R1 링 3대 터치 컨트롤</h2>
+        <span style="font-size:11px;color:#64748b">주머니 속 블라인드 조작</span>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button id="btnR1Single" class="primary" style="flex:1;min-width:140px;padding:8px 10px;font-size:12px" title="재생 시작 / 일시정지 토글">💍 1번 터치 (시작/멈춤)</button>
+        <button id="btnR1Double" class="ghost" style="flex:1;min-width:140px;padding:8px 10px;font-size:12px;opacity:0.5;cursor:default" title="현재 비워둠">💍 2번 터치 (대기)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 스몰톡 상황실 (대주제 & 세부 상황 관리) -->
   <section id="secSituation" class="card">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
-      <h2 style="margin:0">스몰톡 상황실</h2>
+      <h2 style="margin:0">📂 스몰톡 상황실</h2>
       <button id="btnNewTopicReset" style="font-size:11px;padding:3px 8px;background:transparent;border:1px solid #334155;color:var(--sub);border-radius:6px;cursor:pointer" title="주제 입력창을 비우고 새 주제 시작">새 주제 쓰기</button>
     </div>
     <div class="row" style="margin-bottom:6px">
@@ -153,73 +170,26 @@
     <div id="topicList"></div>
   </section>
 
-  <section id="secHud">
-    <!-- G2 스마트안경 HUD 화면 (640 × 350) -->
-    <div class="card" style="margin-bottom:16px">
-      <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350)</h2>
-      </div>
-      <div class="glass-wrap">
-        <div class="glass-scale" id="glassScale">
-          <div id="hud"></div>
+  <!-- 3. 저장된 문장 보기 (독립 분리된 전용 목록 화면) -->
+  <section id="secSentences" class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 style="margin:0">📚 저장된 문장 보기</h2>
+          <span id="sentSituationTag" style="font-size:12px;color:var(--sub)"></span>
         </div>
-        <div class="legend" style="text-align:center;margin-top:8px">
-          💍 <b>Even R1 링</b>: <b>1번 터치</b> = 다음 문장 · <b>2번 터치</b> = 이전 문장 · <b>길게 터치</b> = 상세팁/다른표현 토글
-        </div>
+        <div id="sentTitle" style="font-size:14px;font-weight:600;color:var(--acc);margin-top:4px">상황을 선택하세요</div>
       </div>
-      <!-- R1 링 조작 컨트롤 (안경 HUD 바로 아래로 독립 분리) -->
-      <div class="row" style="justify-content:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap">
-        <button id="btnR1Single" class="primary" title="다음 문장 (주머니 속 1번 터치)">💍 1번 터치 (다음 →)</button>
-        <button id="btnR1Double" title="이전 문장 (주머니 속 2번 터치)">💍 2번 터치 (← 이전)</button>
-        <button id="btnR1Long" title="상세팁/다른표현 토글 (1초 꾹)">💍 길게 터치 (상세팁 토글)</button>
+      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
+        <button id="btnLoopOne" class="ghost" disabled style="padding:5px 9px;font-size:12px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="현재 선택된 1개 문장(1/5)만 무한 반복 리딩 (ON / OFF)">🔂 1문장 무한반복: OFF</button>
+        <button id="btnLoopAll" class="ghost" disabled style="padding:5px 9px;font-size:12px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="상황 안의 전체 문장(1/5~5/5)을 무한 순환 리딩 (ON / OFF)">🔁 상황전체(1~5) 무한반복: OFF</button>
+        <button id="btnPlayAllSit" class="ghost" disabled style="padding:5px 9px;font-size:12px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="주제 내 모든 상황 전체 연속 듣기">🌐 모든 상황</button>
+        <button id="btnGen" class="primary" disabled>➕ 문장 추가</button>
+        <button id="btnClear" class="danger" disabled>🗑️ 전체 비우기</button>
       </div>
     </div>
-
-    <!-- 실시간 발음·스피킹 즉각 교정 -->
-    <div class="card" style="margin-bottom:16px">
-      <div class="row" style="justify-content:space-between">
-        <div class="row">
-          <h2 style="margin:0">🎤 실시간 발음·스피킹 교정</h2>
-          <span id="diffAccuracy" class="diff-badge" style="display:none">0%</span>
-        </div>
-        <div class="row">
-          <button id="btnSpeak" class="primary">🎤 스피킹 시작</button>
-        </div>
-      </div>
-      <div class="legend" style="margin-top:8px">
-        현재 선택된 내 답변을 소리 내어 말해 보세요. 단어 단위로 비교하여 누락되거나 틀린 단어를 <b>[단어]</b>로 표시하고 G2 안경과 화면에 즉각 교정해 드립니다. (이븐 안경 마이크 및 브라우저 마이크 자동 연동)
-      </div>
-      <div id="targetSentenceBox" class="legend" style="margin-top:8px;color:var(--txt);font-weight:600;font-size:13px">
-        목표 답변: <span id="targetEnText" style="color:var(--acc)">(문장을 선택하세요)</span>
-      </div>
-      <div id="diffResultBox" class="diff-box" style="display:none">
-        <div style="font-size:12px;color:var(--sub);margin-bottom:4px">단어 단위 교정 결과:</div>
-        <div id="diffHtml"></div>
-      </div>
-      <div id="speakLog" style="white-space:pre-wrap;min-height:32px;margin-top:8px;font-size:13px;color:var(--sub)"></div>
-    </div>
-
-    <!-- 저장된 문장 보기 (독립 분리된 전용 목록 화면) -->
-    <div class="card" id="savedSentencesCard">
-      <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;gap:8px">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <h2 style="margin:0">📚 저장된 문장 보기</h2>
-            <span id="sentSituationTag" style="font-size:12px;color:var(--sub)"></span>
-          </div>
-          <div id="sentTitle" style="font-size:14px;font-weight:600;color:var(--acc);margin-top:4px">상황을 선택하세요</div>
-        </div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
-          <button id="btnLoopOne" class="ghost" disabled style="padding:5px 9px;font-size:12px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="현재 선택된 1개 문장(1/5)만 무한 반복 리딩 (ON / OFF)">🔂 1문장 무한반복: OFF</button>
-          <button id="btnLoopAll" class="ghost" disabled style="padding:5px 9px;font-size:12px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="상황 안의 전체 문장(1/5~5/5)을 무한 순환 리딩 (ON / OFF)">🔁 상황전체(1~5) 무한반복: OFF</button>
-          <button id="btnPlayAllSit" class="ghost" disabled style="padding:5px 9px;font-size:12px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="주제 내 모든 상황 전체 연속 듣기">🌐 모든 상황</button>
-          <button id="btnGen" class="primary" disabled>➕ 문장 추가</button>
-          <button id="btnClear" class="danger" disabled>🗑️ 전체 비우기</button>
-        </div>
-      </div>
-      <div class="status" id="status"></div>
-      <div id="sentList"></div>
-    </div>
+    <div class="status" id="status"></div>
+    <div id="sentList"></div>
   </section>
 </main>
 
@@ -607,7 +577,7 @@
     save(); refreshAll();
   }
 
-  // ---------- 원어민 TTS 음성 리딩 컨트롤러 (v1.0.72: 1문장 반복 vs 상황전체 반복 완벽 분리) ----------
+  // ---------- 원어민 TTS 음성 리딩 컨트롤러 (v1.0.73: 1문장 반복 vs 상황전체 반복 완벽 분리) ----------
   let playMode = null; // null | "single_loop" | "situation_loop" | "all_situations"
   let lastLoopMode = localStorage.getItem("g2coach.lastLoopMode") || "situation_loop"; // "single_loop" | "situation_loop"
   let playSituationIndex = 0;
@@ -1450,7 +1420,7 @@
     renderSentencesHighlight();
   }
 
-  // ---------- R1 링 제스처 핸들러 (v1.0.72) ----------
+  // ---------- R1 링 제스처 핸들러 (v1.0.73) ----------
   function handleR1SingleTap() {
     if (lastDiffResult && (Date.now() - lastDiffTime < 30000)) {
       lastDiffResult = null;
@@ -1768,15 +1738,23 @@ let browserSpeechRec = null;
 const speakLines = [];
 
 function paintSpeak() {
-  $("btnSpeak").textContent = "🎤 스피킹 " + (speakOn ? "ON" : "OFF");
-  $("btnSpeak").classList.toggle("primary", speakOn);
+  const b = $("btnSpeak");
+  if (!b) return;
+  b.textContent = "🎤 스피킹 " + (speakOn ? "ON" : "OFF");
+  b.classList.toggle("primary", speakOn);
 }
 function speakRender(interim = "") {
+  const el = $("speakLog");
+  if (!el) return;
   const lines = speakLines.slice();
   if (interim) lines.push("… " + interim);
-  $("speakLog").textContent = lines.join("\n");
+  el.textContent = lines.join("\n");
 }
-function speakLog(msg) { $("speakLog").textContent = msg; console.log("[speak]", msg); }
+function speakLog(msg) { 
+  const el = $("speakLog");
+  if (el) el.textContent = msg; 
+  console.log("[speak]", msg); 
+}
 function int16ToB64(i16) {
   const u8 = new Uint8Array(i16.buffer, i16.byteOffset, i16.byteLength);
   let s = "";
@@ -1957,11 +1935,13 @@ async function stopSpeak() {
   } catch (e) {
     console.warn("audioControl(false) 실패:", e);
   }
-  speakLog(speakLines.length ? $("speakLog").textContent : "스피킹 꺼짐");
+  speakLog(speakLines.length && $("speakLog") ? $("speakLog").textContent : "스피킹 꺼짐");
 }
 
-$("btnSpeak").onclick = () => (speakOn ? stopSpeak() : startSpeak());
-paintSpeak();
+if ($("btnSpeak")) {
+  $("btnSpeak").onclick = () => (speakOn ? stopSpeak() : startSpeak());
+  paintSpeak();
+}
 
 let bridge = null;
 let startupTried = false;
