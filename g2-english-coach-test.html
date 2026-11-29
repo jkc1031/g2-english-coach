@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.36</title>
+<title>G2 English Coach v1.0.38</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.36</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.38</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -116,6 +116,7 @@
           <div class="setbtns">
             <button id="btnListen">🔊 듣기모드 OFF</button>
             <button id="btnLoop">🔁 전체 카드 반복 ON</button>
+            <button id="btnClearTts">🗑 음성 캐시 비우기</button>
           </div>
           <p class="setnote">듣기모드를 켠 뒤 카드 반복을 켜면, 지금 카드를 1초 간격으로 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요.</p>
         </div>
@@ -134,7 +135,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.36</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.38</span></h2>
       </div>
       <div class="glass-wrap">
         <div class="glass-scale" id="glassScale">
@@ -151,6 +152,7 @@
       <div class="row" style="justify-content:space-between">
         <div class="row">
           <button id="btnPrev">◀ 이전 (←)</button>
+          <button id="btnPause">⏸ 멈춤</button>
           <button id="btnNext">다음 ▶ (→ 또는 R 한 번)</button>
         </div>
         <button id="btnSample">예시 주제 "배고픔" 넣기</button>
@@ -413,16 +415,25 @@
   }
 
   function nextSentence(step) {
+    listenPaused = false;
     const t = activeTopic();
     if (!t || !t.sentences.length) return;
     cursor = (cursor + step + t.sentences.length) % t.sentences.length;
-    renderHud(); renderSentencesHighlight();
+    showCardChange();
     speakSentence(t.sentences[cursor]);
   }
 
   function renderSentencesHighlight() {
     const rows = $("sentList").children;
     [...rows].forEach((r, i) => r.style.background = i === cursor ? "#0f2a22" : "");
+    const row = rows[cursor];
+    if (row) keepVisible(row);                  // 현재 문장이 목록 안에서 보이도록 따라감
+  }
+  // 카드가 바뀔 때: 화면 목록/미리보기를 새 카드 기준으로 갱신하고 미리보기는 맨 위로
+  function showCardChange() {
+    renderHud(); renderSentencesHighlight();
+    const hs = document.querySelector("#hud .h-scroll");
+    if (hs) hs.scrollTop = 0;
   }
 
   function clearTopicSentences() {
@@ -775,7 +786,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
 
   function refreshAll() {
-    renderTopics(); renderSentences(); renderHud(); renderSentencesHighlight(); paintToggles();
+    renderTopics(); renderSentences(); showCardChange(); paintToggles();
   }
 
   // ---------- R1 링 시뮬레이션 (PC: R 키) ----------
@@ -802,6 +813,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   const TTS_MODEL = "gemini-2.5-flash-preview-tts";
   const TTS_VOICE = "Kore";
   let listenOn = localStorage.getItem("g2ec_listen") === "on";   // 기본 OFF
+  let listenPaused = false;                                        // 멈춤 버튼 상태
   const player = new Audio();          // 하나의 재생기를 재사용해야 휴대폰에서 재생이 허용됨
   const ttsCache = new Map();          // 문장 → 오디오 주소 (같은 문장은 다시 만들지 않음)
   let playId = 0;
@@ -837,6 +849,13 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
   async function fetchEnglishAudio(text) {
     if (ttsCache.has(text)) return ttsCache.get(text);
+    const key = `${TTS_MODEL}|${TTS_VOICE}|${text}`;
+    const disk = await ttsDiskGet(key);            // 저장된 음성이 있으면 Gemini 요청 없이 재사용
+    if (disk) {
+      const url = pcmToWavUrl(new Uint8Array(disk.pcm), disk.rate);
+      ttsCache.set(text, url);
+      return url;
+    }
     const data = await fetchWithKeyFailover(
       key => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent?key=${encodeURIComponent(key)}`,
       {
@@ -851,10 +870,64 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     const inline = part?.inlineData;
     if (!inline?.data) throw new Error("음성 데이터가 없습니다.");
     const rate = Number((inline.mimeType || "").match(/rate=(\d+)/)?.[1]) || 24000;
-    const audioUrl = pcmToWavUrl(b64ToBytes(inline.data), rate);
+    const pcm = b64ToBytes(inline.data);
+    const audioUrl = pcmToWavUrl(pcm, rate);
     ttsCache.set(text, audioUrl);
+    ttsDiskPut(key, pcm, rate);                    // 성공한 문장만 저장 (기다리지 않음)
     return audioUrl;
   }
+  // ---------- 음성 영구 캐시 (IndexedDB): 한 번 만든 문장은 새로고침 후에도 Gemini에 다시 요청하지 않음 ----------
+  const TTS_DB = "g2ec-tts", TTS_STORE = "pcm", TTS_MAX = 300;   // 최대 300문장, 오래 안 쓴 것부터 삭제
+  let ttsDbP = null;
+  function ttsDb() {
+    if (ttsDbP) return ttsDbP;
+    ttsDbP = new Promise((res, rej) => {
+      if (!("indexedDB" in window)) return rej(new Error("indexedDB 없음"));
+      const r = indexedDB.open(TTS_DB, 1);
+      r.onupgradeneeded = () => {
+        const st = r.result.createObjectStore(TTS_STORE, { keyPath: "key" });
+        st.createIndex("t", "t");
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => { ttsDbP = null; rej(r.error); };
+    });
+    return ttsDbP;
+  }
+  function idbReq(req) { return new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); }); }
+  async function ttsDiskGet(key) {
+    try {
+      const db = await ttsDb();
+      const rec = await idbReq(db.transaction(TTS_STORE).objectStore(TTS_STORE).get(key));
+      if (!rec) return null;
+      db.transaction(TTS_STORE, "readwrite").objectStore(TTS_STORE).put({ ...rec, t: Date.now() });   // 최근 사용 시간 갱신
+      return rec;
+    } catch { return null; }
+  }
+  async function ttsDiskPut(key, pcm, rate) {
+    try {
+      const db = await ttsDb();
+      const tx = db.transaction(TTS_STORE, "readwrite");
+      tx.objectStore(TTS_STORE).put({ key, pcm, rate, t: Date.now() });
+      await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+      const count = await idbReq(db.transaction(TTS_STORE).objectStore(TTS_STORE).count());
+      if (count > TTS_MAX) {
+        let n = count - TTS_MAX;
+        const tx2 = db.transaction(TTS_STORE, "readwrite");
+        const cur = tx2.objectStore(TTS_STORE).index("t").openCursor();
+        cur.onsuccess = () => { const c = cur.result; if (c && n-- > 0) { c.delete(); c.continue(); } };
+      }
+    } catch { /* 저장 실패해도 재생에는 영향 없음 */ }
+  }
+  async function ttsDiskClear() {
+    const db = await ttsDb();
+    await idbReq(db.transaction(TTS_STORE, "readwrite").objectStore(TTS_STORE).clear());
+  }
+  $("btnClearTts").onclick = async () => {
+    ttsCache.clear();
+    try { await ttsDiskClear(); setStatus("음성 캐시를 비웠습니다. 다음 재생부터 Gemini에서 다시 만듭니다."); }
+    catch { setStatus("음성 캐시 비우기에 실패했습니다."); }
+  };
+
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 무료 한도(분당 호출 제한) 때문에 실패하면 잠깐 기다렸다가 다시 시도
   async function getAudioWithRetry(text, myId) {
@@ -920,7 +993,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
 
   async function speakEnglish(texts) {
-    if (!listenOn) return;
+    if (!listenOn || listenPaused) return;
     const myId = ++playId;
     player.pause();
     if (browserTtsReady()) speechSynthesis.cancel();
@@ -961,7 +1034,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     const nx = t.sentences[nextIdx];
     if (!nx || nx.prompt) return;
     cursor = nextIdx;
-    renderHud(); renderSentencesHighlight();
+    showCardChange();
     speakSentence(nx);
   }
   // 한 문장을 끝까지 재생하고 끝나면 resolve (멈춤 대비 안전 시간 포함)
@@ -997,6 +1070,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     const lm = loopMode(), ko = settings.showKo !== false;
     $("btnLoop").textContent = lm === "card" ? "🔁 현재 카드 반복 ON" : "🔁 전체 카드 반복 ON";
     $("btnLoop").classList.add("primary");
+    $("btnPause").textContent = listenPaused ? "▶ 재생" : "⏸ 멈춤";
     $("btnKo").textContent = `🇰🇷 한글 ${ko ? "ON" : "OFF"}`;
     $("btnKo").classList.toggle("primary", ko);
   }
@@ -1025,7 +1099,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     setStatus(`한글 해석 ${settings.showKo === false ? "OFF" : "ON"}`);
   };
   $("btnListen").onclick = () => {
-    listenOn = !listenOn;
+    listenOn = !listenOn; listenPaused = false; paintToggles();
     localStorage.setItem("g2ec_listen", listenOn ? "on" : "off");
     paintListen();
     if (listenOn) {
@@ -1095,6 +1169,21 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
 
   $("btnPrev").onclick = () => nextSentence(-1);
   $("btnNext").onclick = () => nextSentence(1);
+  $("btnPause").onclick = () => {
+    if (!listenOn) { setStatus("듣기모드를 먼저 켜 주세요."); return; }
+    if (!listenPaused) {
+      listenPaused = true; playId++;              // 진행 중인 재생을 끊고 반복도 멈춤
+      player.pause();
+      if (browserTtsReady()) speechSynthesis.cancel();
+      listenNote = "멈춤"; paintListen();
+      setStatus("멈췄습니다. 재생 버튼을 누르면 이 카드부터 다시 읽습니다.");
+    } else {
+      listenPaused = false; listenNote = ""; paintListen();
+      const t = activeTopic();
+      if (t && t.sentences.length) speakSentence(t.sentences[cursor]);
+    }
+    paintToggles();
+  };
   $("btnSample").onclick = () => {
     if (state.topics.some(t => t.name === "배고픔")) { selectTopic(state.topics.find(t => t.name === "배고픔").id); return; }
     $("newTopic").value = "배고픔"; $("newLevel").value = "초급"; addTopic();
