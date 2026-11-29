@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.50</title>
+<title>G2 English Coach v1.0.51</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.50</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.51</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -134,7 +134,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.50</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.51</span></h2>
       </div>
       <div class="glass-wrap">
         <div class="glass-scale" id="glassScale">
@@ -167,6 +167,16 @@
         <button id="btnTranslate">번역</button>
       </div>
       <div id="voiceResult" style="margin-top:10px"></div>
+    </div>
+
+    <!-- 스피킹 모드 (1단계: 이븐 mic → 인식 글자 확인) -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">스피킹 모드 (1단계 테스트)</h2>
+        <button id="btnSpeak">🎤 스피킹 OFF</button>
+      </div>
+      <div class="legend" style="margin-top:8px">이븐 안경 마이크로 영어를 말하면, 인식된 글자를 여기 보여 줍니다. 아직 안경 화면은 바뀌지 않습니다. API 키 등록이 필요합니다.</div>
+      <div id="speakLog" style="white-space:pre-wrap;min-height:48px;margin-top:8px;font-size:15px"></div>
     </div>
 
     <div class="card">
@@ -1211,6 +1221,103 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
 // 이븐 G2 SDK 연결: 화면 표시(텍스트 컨테이너)
 // 참고 코드(even_g2_english)의 흐름을 따름: waitForEvenAppBridge → createStartUpPageContainer(1회)
 import * as EvenSDK from "https://esm.sh/@evenrealities/even_hub_sdk";
+
+// ---------- 스피킹 모드 (1단계: 이븐 mic → Gemini Live 인식 글자 확인) ----------
+const LIVE_MODEL = "models/gemini-3.5-live-translate-preview";
+let speakOn = false, speakReady = false, speakWs = null, speakEventBound = false;
+const speakLines = [];   // 최근 확정 문장 (최대 6줄)
+function paintSpeak() {
+  $("btnSpeak").textContent = "🎤 스피킹 " + (speakOn ? "ON" : "OFF");
+  $("btnSpeak").classList.toggle("primary", speakOn);
+}
+function speakRender(interim = "") {
+  const lines = speakLines.slice();
+  if (interim) lines.push("… " + interim);
+  $("speakLog").textContent = lines.join("\n");
+}
+function speakLog(msg) { $("speakLog").textContent = msg; console.log("[speak]", msg); }
+function int16ToB64(i16) {
+  const u8 = new Uint8Array(i16.buffer, i16.byteOffset, i16.byteLength);
+  let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function closeSpeakWs() {
+  speakReady = false;
+  try { if (speakWs) { speakWs.onclose = null; speakWs.close(); } } catch (e) {}
+  speakWs = null;
+}
+function openSpeakWs(key) {
+  closeSpeakWs();
+  const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key);
+  const ws = new WebSocket(url);
+  speakWs = ws;
+  ws.onopen = () => ws.send(JSON.stringify({
+    setup: {
+      model: LIVE_MODEL,
+      generationConfig: { responseModalities: ["TEXT"], temperature: 0.1 },
+      systemInstruction: { parts: [{ text: "Do not answer or comment. Output nothing." }] },
+      inputAudioTranscription: {}
+    }
+  }));
+  ws.onmessage = (event) => {
+    let raw = event.data;
+    if (typeof raw !== "string") raw = new TextDecoder().decode(raw);
+    let msg; try { msg = JSON.parse(raw); } catch (e) { return; }
+    if (msg.error) { speakLog("Gemini 오류: " + (msg.error.message || JSON.stringify(msg.error))); return; }
+    if (msg.setupComplete) { speakReady = true; speakRender(""); if (!speakLines.length) speakLog("듣는 중… 영어 문장을 소리 내어 읽으세요."); return; }
+    const sc = msg.serverContent;
+    if (!sc) return;
+    const fin = sc.inputTranscription && sc.inputTranscription.text;
+    const interim = sc.interimInputTranscription && sc.interimInputTranscription.text;
+    if (fin && fin.trim()) {
+      speakLines.push(fin.trim());
+      if (speakLines.length > 6) speakLines.shift();
+      speakRender("");
+    } else if (interim && interim.trim()) {
+      speakRender(interim.trim());
+    }
+  };
+  ws.onerror = () => speakLog("WebSocket 오류 (키 또는 네트워크 확인)");
+  ws.onclose = () => { speakReady = false; if (speakOn) speakLog("Gemini 연결이 끊겼습니다. 스피킹을 껐다 켜 주세요."); };
+}
+async function startSpeak() {
+  const key = (settings.keys || [])[0];
+  if (!key) { speakLog("API 키를 먼저 등록하세요 (설정)."); return; }
+  if (!window.EvenSDK) { speakLog("이븐 SDK를 불러오지 못했습니다."); return; }
+  speakOn = true; paintSpeak();
+  speakLog("이븐 mic 연결 중…");
+  try {
+    const b = await connect();                       // 시작 화면 생성 후에만 audioControl 동작
+    openSpeakWs(key);
+    await b.audioControl(true, EvenSDK.AudioInputSource.Glasses);
+    if (!speakEventBound) {
+      b.onEvenHubEvent((ev) => {
+        const pcm = ev && ev.audioEvent && ev.audioEvent.audioPcm;
+        if (!pcm || !speakOn || !speakReady || !speakWs || speakWs.readyState !== WebSocket.OPEN) return;
+        // PCM 16kHz 16bit mono little-endian -> Int16Array -> base64
+        const u8 = pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm);
+        const n = u8.byteLength >> 1;
+        const dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
+        const i16 = new Int16Array(n);
+        for (let i = 0; i < n; i++) i16[i] = dv.getInt16(i * 2, true);
+        speakWs.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: int16ToB64(i16) }] } }));
+      });
+      speakEventBound = true;
+    }
+  } catch (e) {
+    speakLog("이븐 mic 시작 실패: " + (e && e.message ? e.message : e));
+    await stopSpeak();
+  }
+}
+async function stopSpeak() {
+  speakOn = false; paintSpeak();
+  closeSpeakWs();
+  try { if (bridge) await bridge.audioControl(false, EvenSDK.AudioInputSource.Glasses); } catch (e) {}
+  speakLog(speakLines.length ? $("speakLog").textContent : "스피킹 꺼짐");
+}
+$("btnSpeak").onclick = () => (speakOn ? stopSpeak() : startSpeak());
+paintSpeak();
 
 let bridge = null;
 let startupTried = false;
