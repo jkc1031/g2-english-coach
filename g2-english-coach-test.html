@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.75</title>
+<title>G2 English Coach v1.0.76</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -114,11 +114,38 @@
   .tree-add-sit-btn { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--sub); padding: 5px 8px; margin-top: 3px; margin-left: 10px; background: transparent; border: 1px dashed #334155; border-radius: 6px; cursor: pointer; width: fit-content; }
   .tree-add-sit-btn:hover { border-color: var(--acc); color: var(--acc); background: rgba(77,255,154,0.05); }
 
+
+  .mode-tab {
+    flex: 1;
+    min-width: 95px;
+    padding: 7px 10px;
+    font-size: 11px;
+    border: 1px solid #334155;
+    background: #131a2a;
+    color: #94a3b8;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .mode-tab:hover {
+    background: #1e293b;
+    color: #f1f5f9;
+  }
+  .mode-tab.active {
+    background: #10b981;
+    color: #041009;
+    font-weight: 700;
+    border-color: #34d399;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+  }
+
 </style>
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.75</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.76</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -130,8 +157,42 @@
       <span class="live-dot" style="font-size:12px;color:var(--acc)">안경 디스플레이 실시간 연동 중</span>
     </div>
 
+
     <!-- 640 × 350 그린 디스플레이 뷰포트 -->
     <div id="hud"></div>
+
+    <!-- 🌟 무의식 시각 몰입 모드 (Visual Immersion Engine) -->
+    <div class="card" style="background:#0e131f;border:1px solid #1e293b;padding:12px;border-radius:10px;margin-top:12px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <div class="row" style="gap:8px;align-items:center">
+          <span style="font-size:13px;font-weight:700;color:#f8fafc">✨ 시각 몰입 모드</span>
+          <span id="immersionStatusBadge" style="background:#1e293b;color:#94a3b8;font-size:11px;padding:3px 8px;border-radius:12px">💍 수동 제어 대기 중</span>
+        </div>
+        <div class="row" style="gap:6px;align-items:center">
+          <button id="btnImmersionPlay" class="primary" style="padding:5px 12px;font-size:11px;border-radius:6px;cursor:pointer">▶ 자동 순환 시작</button>
+          <select id="selImmersionSpeed" style="padding:4px 8px;font-size:11px;background:#131a2a;color:#cbd5e1;border:1px solid #334155;border-radius:6px;cursor:pointer">
+            <option value="slow">🐢 여유롭게</option>
+            <option value="normal" selected>⚡ 보통 (추천)</option>
+            <option value="fast">🚀 빠르게</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 5단 모드 선택 탭 버튼 -->
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button id="btnModeManual" class="mode-tab active" data-mode="manual">💍 수동 제어</button>
+        <button id="btnModePacing" class="mode-tab" data-mode="pacing">⏱️ 1. 시간차 핑퐁</button>
+        <button id="btnModeZeigarnik" class="mode-tab" data-mode="zeigarnik">🕳️ 2. 자이가르닉</button>
+        <button id="btnModePulse" class="mode-tab" data-mode="pulse">🌙 3. 간헐적 팝업</button>
+        <button id="btnModeChunk" class="mode-tab" data-mode="chunk">🔤 4. 청크 플래시</button>
+      </div>
+
+      <!-- 모드별 실시간 설명 및 가이드 바 -->
+      <div id="immersionGuideText" style="font-size:11px;color:#94a3b8;line-height:1.5;background:#090d16;padding:8px 10px;border-radius:6px;border:1px solid #1e293b">
+        💡 <b>수동 제어:</b> R1 링 터치나 카드 클릭으로 내가 원할 때 직접 넘겨봅니다.
+      </div>
+    </div>
+
 
     <!-- Even R1 링 터치 컨트롤 가이드 바 -->
     <div class="card" style="background:#0a0d14;border:1px solid #1e293b;padding:12px;border-radius:10px;margin-top:12px">
@@ -692,6 +753,275 @@
     setStatus(`'${sit.title}' 문장을 모두 비웠습니다.`);
   }
 
+  // =========================================================================
+  // 🌟 시각 몰입 모드 (Visual Immersion Engine)
+  // =========================================================================
+  let immersionMode = 'manual'; // 'manual' | 'pacing' | 'zeigarnik' | 'pulse' | 'chunk'
+  let immersionPlaying = false;
+  let immersionSpeed = 'normal'; // 'slow' | 'normal' | 'fast'
+  let immersionPhase = 'full'; // 'trigger' | 'hint' | 'reflex' | 'blackout' | 'chunk' | 'full'
+  let immersionTimer = null;
+  let chunkWords = [];
+  let chunkIdx = 0;
+
+  const SPEED_CONFIG = {
+    slow: {
+      pacingTrigger: 3500,
+      pacingReflex: 5000,
+      zeigarnikTrigger: 2200,
+      zeigarnikHint: 2500,
+      zeigarnikFull: 4500,
+      pulseActive: 7000,
+      pulseBlackout: 8500,
+      chunkDuration: 1000,
+      chunkFullWait: 2500
+    },
+    normal: {
+      pacingTrigger: 2400,
+      pacingReflex: 3800,
+      zeigarnikTrigger: 1600,
+      zeigarnikHint: 1800,
+      zeigarnikFull: 3400,
+      pulseActive: 5500,
+      pulseBlackout: 6500,
+      chunkDuration: 750,
+      chunkFullWait: 1800
+    },
+    fast: {
+      pacingTrigger: 1600,
+      pacingReflex: 2500,
+      zeigarnikTrigger: 1100,
+      zeigarnikHint: 1200,
+      zeigarnikFull: 2200,
+      pulseActive: 3800,
+      pulseBlackout: 4500,
+      chunkDuration: 550,
+      chunkFullWait: 1200
+    }
+  };
+
+  const MODE_INFO = {
+    manual: {
+      badge: "💍 수동 제어 대기 중",
+      guide: "💡 <b>수동 제어:</b> R1 링 터치나 카드 클릭으로 내가 원할 때 직접 넘겨봅니다."
+    },
+    pacing: {
+      badge: "⏱️ 1. 시간차 핑퐁 작동 중",
+      guide: "⏱️ <b>시간차 핑퐁:</b> 상대방 질문 노출 ➔ 2.5초 후 내 답변 팝업 ➔ 다음 문장으로 자동 순환합니다."
+    },
+    zeigarnik: {
+      badge: "🕳️ 2. 자이가르닉 작동 중",
+      guide: "🕳️ <b>자이가르닉:</b> 질문 ➔ 내 답변 첫 1~2단어 힌트 ➔ 완성문 노출로 뇌의 호기심과 집중도를 높입니다."
+    },
+    pulse: {
+      badge: "🌙 3. 간헐적 팝업 작동 중",
+      guide: "🌙 <b>간헐적 팝업:</b> 문장 노출 후 6~8초간 안경 화면 암전(투명 시야) 휴식을 거쳐 새로운 문장이 툭 팝업됩니다."
+    },
+    chunk: {
+      badge: "🔤 4. 청크 플래시 작동 중",
+      guide: "🔤 <b>청크 플래시:</b> 눈동자 이동 없이 시야 중앙에 2~3단어 덩어리가 꽂히듯 교체 투사됩니다."
+    }
+  };
+
+  function setImmersionMode(mode) {
+    if (immersionMode === mode && immersionPlaying) return;
+    immersionMode = mode;
+    clearTimeout(immersionTimer);
+    immersionTimer = null;
+
+    const tabIds = {
+      manual: "btnModeManual",
+      pacing: "btnModePacing",
+      zeigarnik: "btnModeZeigarnik",
+      pulse: "btnModePulse",
+      chunk: "btnModeChunk"
+    };
+    Object.keys(tabIds).forEach(k => {
+      const el = $(tabIds[k]);
+      if (el) el.classList.toggle("active", k === mode);
+    });
+
+    const info = MODE_INFO[mode] || MODE_INFO.manual;
+    if ($("immersionGuideText")) $("immersionGuideText").innerHTML = info.guide;
+
+    if (mode === 'manual') {
+      immersionPlaying = false;
+      immersionPhase = 'full';
+      updateImmersionControls();
+      renderHud();
+      return;
+    }
+
+    immersionPlaying = true;
+    updateImmersionControls();
+    startImmersionStep();
+  }
+
+  function toggleImmersionPlay() {
+    if (immersionMode === 'manual') {
+      setImmersionMode('pacing');
+      return;
+    }
+
+    if (immersionPlaying) {
+      immersionPlaying = false;
+      clearTimeout(immersionTimer);
+      immersionTimer = null;
+      updateImmersionControls();
+      renderHud();
+    } else {
+      immersionPlaying = true;
+      updateImmersionControls();
+      startImmersionStep();
+    }
+  }
+
+  function updateImmersionControls() {
+    const playBtn = $("btnImmersionPlay");
+    const badge = $("immersionStatusBadge");
+    if (playBtn) {
+      if (immersionMode === 'manual') {
+        playBtn.textContent = "▶ 자동 순환 시작";
+        playBtn.className = "primary";
+      } else if (immersionPlaying) {
+        playBtn.textContent = "⏸ 일시 정지";
+        playBtn.className = "danger";
+      } else {
+        playBtn.textContent = "▶ 재개";
+        playBtn.className = "primary";
+      }
+    }
+
+    if (badge) {
+      if (immersionMode === 'manual') {
+        badge.textContent = "💍 수동 제어 대기 중";
+        badge.style.background = "#1e293b";
+        badge.style.color = "#94a3b8";
+      } else if (immersionPlaying) {
+        const info = MODE_INFO[immersionMode] || {};
+        badge.textContent = info.badge || "작동 중";
+        badge.style.background = "#064e3b";
+        badge.style.color = "#34d399";
+      } else {
+        badge.textContent = "⏸ 일시 정지됨";
+        badge.style.background = "#3b2a0c";
+        badge.style.color = "#fbbf24";
+      }
+    }
+  }
+
+  function startImmersionStep() {
+    if (!immersionPlaying || immersionMode === 'manual') return;
+    clearTimeout(immersionTimer);
+
+    const sit = activeSituation();
+    if (!sit || !sit.sentences || !sit.sentences.length) {
+      immersionPlaying = false;
+      updateImmersionControls();
+      return;
+    }
+
+    const cfg = SPEED_CONFIG[immersionSpeed] || SPEED_CONFIG.normal;
+    const s = sit.sentences[cursor];
+
+    if (immersionMode === 'pacing') {
+      immersionPhase = 'trigger';
+      renderHud();
+      renderSentencesHighlight();
+      scrollToActiveCard();
+
+      immersionTimer = setTimeout(() => {
+        if (!immersionPlaying) return;
+        immersionPhase = 'reflex';
+        renderHud();
+
+        immersionTimer = setTimeout(() => {
+          if (!immersionPlaying) return;
+          cursor = (cursor + 1) % sit.sentences.length;
+          startImmersionStep();
+        }, cfg.pacingReflex);
+      }, cfg.pacingTrigger);
+
+    } else if (immersionMode === 'zeigarnik') {
+      immersionPhase = 'trigger';
+      renderHud();
+      renderSentencesHighlight();
+      scrollToActiveCard();
+
+      immersionTimer = setTimeout(() => {
+        if (!immersionPlaying) return;
+        immersionPhase = 'hint';
+        renderHud();
+
+        immersionTimer = setTimeout(() => {
+          if (!immersionPlaying) return;
+          immersionPhase = 'full';
+          renderHud();
+
+          immersionTimer = setTimeout(() => {
+            if (!immersionPlaying) return;
+            cursor = (cursor + 1) % sit.sentences.length;
+            startImmersionStep();
+          }, cfg.zeigarnikFull);
+        }, cfg.zeigarnikHint);
+      }, cfg.zeigarnikTrigger);
+
+    } else if (immersionMode === 'pulse') {
+      immersionPhase = 'full';
+      renderHud();
+      renderSentencesHighlight();
+      scrollToActiveCard();
+
+      immersionTimer = setTimeout(() => {
+        if (!immersionPlaying) return;
+        immersionPhase = 'blackout';
+        renderHud();
+
+        immersionTimer = setTimeout(() => {
+          if (!immersionPlaying) return;
+          cursor = (cursor + 1) % sit.sentences.length;
+          startImmersionStep();
+        }, cfg.pulseBlackout);
+      }, cfg.pulseActive);
+
+    } else if (immersionMode === 'chunk') {
+      const words = (s.en || "").trim().split(/\s+/).filter(Boolean);
+      chunkWords = [];
+      let i = 0;
+      while (i < words.length) {
+        const take = (words.length - i <= 4) ? (words.length - i) : 2;
+        chunkWords.push(words.slice(i, i + take).join(" "));
+        i += take;
+      }
+      if (chunkWords.length === 0) chunkWords = [s.en || ""];
+      chunkIdx = 0;
+      immersionPhase = 'chunk';
+
+      renderHud();
+      renderSentencesHighlight();
+      scrollToActiveCard();
+
+      function stepChunk() {
+        if (!immersionPlaying) return;
+        chunkIdx++;
+        if (chunkIdx < chunkWords.length) {
+          renderHud();
+          immersionTimer = setTimeout(stepChunk, cfg.chunkDuration);
+        } else {
+          immersionPhase = 'full';
+          renderHud();
+          immersionTimer = setTimeout(() => {
+            if (!immersionPlaying) return;
+            cursor = (cursor + 1) % sit.sentences.length;
+            startImmersionStep();
+          }, cfg.chunkFullWait);
+        }
+      }
+
+      immersionTimer = setTimeout(stepChunk, cfg.chunkDuration);
+    }
+  }
+
   // ---------- Even G2 HUD 렌더링 & 안경 텍스트 전송 ----------
   function renderHud() {
     const hud = $("hud");
@@ -716,6 +1046,83 @@
     const s = sit.sentences[cursor];
     const rawSims = normSim(s.similar);
 
+    // 1. Pulse Blackout View
+    if (immersionMode === 'pulse' && immersionPhase === 'blackout') {
+      hud.innerHTML = `
+        <div class="h-top">
+          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
+          <span style="color:#34d399">🌙 암전 휴식 (${cursor + 1}/${sit.sentences.length})</span>
+        </div>
+        <div style="height:210px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px">
+          <div style="font-size:26px;letter-spacing:8px;color:#1e3a2b;opacity:0.8">· · ·</div>
+          <div style="font-size:12px;color:#2a8a57;opacity:0.7">🌙 안경 시야 확보 및 눈 휴식 중 (잠시 후 다음 문장 팝업)</div>
+        </div>
+        <div class="h-foot">💍 1번 터치: 다음 문장 즉시 보기 ▶ | 2번: 이전 문장 ◀</div>`;
+      return;
+    }
+
+    // 2. Chunk Streaming View
+    if (immersionMode === 'chunk' && immersionPhase === 'chunk') {
+      const curChunk = chunkWords[chunkIdx] || s.en;
+      hud.innerHTML = `
+        <div class="h-top">
+          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
+          <span style="color:#34d399">🔤 청크 (${chunkIdx + 1}/${chunkWords.length})</span>
+        </div>
+        <div style="height:210px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px">
+          ${s.trigger ? `<div style="font-size:13px;color:#64748b;margin-bottom:4px">👤 "${escapeHtml(s.trigger)}"</div>` : ""}
+          <div style="font-size:30px;font-weight:800;color:#4dff9a;text-shadow:0 0 16px rgba(77,255,154,0.45);text-align:center;padding:0 24px;line-height:1.3">
+            ${escapeHtml(curChunk)}
+          </div>
+          <div style="font-size:11px;color:#2a8a57">시선 고정 청크 플래시</div>
+        </div>
+        <div class="h-foot">💍 1번: 전체 즉시 확인 ▶ | 2번: 이전 문장 ◀</div>`;
+      return;
+    }
+
+    // 3. Pacing Trigger View
+    if (immersionMode === 'pacing' && immersionPhase === 'trigger') {
+      hud.innerHTML = `
+        <div class="h-top">
+          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
+          <span style="color:#fbbf24">⏱️ 질문 노출 (${cursor + 1}/${sit.sentences.length})</span>
+        </div>
+        <div class="h-scroll">
+          <div style="font-size:16px;font-weight:700;color:#f8fafc;margin-bottom:12px;padding:8px 12px;background:rgba(255,255,255,0.05);border-radius:8px">
+            👤 "${escapeHtml(s.trigger || '상대방의 스몰톡 질문')}"
+          </div>
+          <div style="padding:16px 12px;border:1px dashed #2a8a57;border-radius:8px;text-align:center;margin-top:10px">
+            <div style="font-size:14px;color:#2a8a57;font-weight:600">💭 1초 반사 답변을 뇌 속에서 떠올려보세요...</div>
+            <div style="font-size:11px;color:#1e3a2b;margin-top:4px">(2.5초 후 답변이 팝업됩니다)</div>
+          </div>
+        </div>
+        <div class="h-foot">💍 1번 터치: 정답 즉시 확인 ▶ | 2번: 이전 ◀</div>`;
+      return;
+    }
+
+    // 4. Zeigarnik Hint View
+    if (immersionMode === 'zeigarnik' && immersionPhase === 'hint') {
+      const words = (s.en || "").trim().split(/\s+/);
+      const hintWords = words.slice(0, Math.min(2, words.length)).join(" ");
+      hud.innerHTML = `
+        <div class="h-top">
+          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
+          <span style="color:#fbbf24">🕳️ 자이가르닉 힌트 (${cursor + 1}/${sit.sentences.length})</span>
+        </div>
+        <div class="h-scroll">
+          ${s.trigger ? `<div style="font-size:14px;color:#94a3b8;margin-bottom:8px;padding:3px 8px">👤 "${escapeHtml(s.trigger)}"</div>` : ""}
+          <div class="h-line" style="padding:8px 10px;background:rgba(77,255,154,0.08);border-radius:8px">
+            <span class="en" style="font-size:20px;color:#4dff9a">💬 ${escapeHtml(hintWords)} <span style="opacity:0.35;letter-spacing:4px">_ _ _ _</span></span>
+          </div>
+          <div style="margin-top:10px;font-size:12px;color:#2a8a57;padding-left:8px">
+            💭 뒷부분을 뇌 속에서 마저 완성해 보세요...
+          </div>
+        </div>
+        <div class="h-foot">💍 1번 터치: 완성문 즉시 확인 ▶ | 2번: 이전 ◀</div>`;
+      return;
+    }
+
+    // 5. Standard Full View
     let triggerHtml = "";
     if (s.trigger) {
       triggerHtml = `<div style="font-size:14px;color:#94a3b8;margin-bottom:4px;padding:3px 8px">👤 "${escapeHtml(s.trigger)}"</div>`;
@@ -727,6 +1134,8 @@
       const txt = `• 다른 표현${idx + 1}: ${sm.en}${sm.ko ? " (" + sm.ko + ")" : ""}`;
       return `<div class="h-sim" style="padding:2px 8px">${escapeHtml(txt)}</div>`;
     }).join("");
+
+    const footInfo = immersionPlaying ? `[${MODE_INFO[immersionMode].badge}]` : "💍 1번: 다음 문장 ▶ | 2번: 이전 문장 ◀";
 
     hud.innerHTML = `
       <div class="h-top">
@@ -742,10 +1151,39 @@
           ${s.tip ? `<div class="h-tip" style="padding-left:8px">💡 ${escapeHtml(s.tip)}</div>` : ""}
         </div>
       </div>
-      <div class="h-foot">💍 1번 터치: 다음 문장 ▶ | 2번 터치: 이전 문장 ◀</div>`;
+      <div class="h-foot">${footInfo}</div>`;
   }
 
   function glassesSentenceText(t, sit, s, idx) {
+    if (immersionMode === 'pulse' && immersionPhase === 'blackout') {
+      return "· · ·\n(휴식 중)";
+    }
+    if (immersionMode === 'chunk' && immersionPhase === 'chunk') {
+      const curChunk = chunkWords[chunkIdx] || s.en;
+      return `[${t.name} > ${sit.title}]
+
+>>>  ${curChunk}  <<<
+
+(${idx + 1}/${sit.sentences.length})`;
+    }
+    if (immersionMode === 'pacing' && immersionPhase === 'trigger') {
+      return `[${t.name} > ${sit.title} · ${idx + 1}/${sit.sentences.length}]
+👤 "${s.trigger || ''}"
+
+💭 (1초 반사 답변 생각하기...)
+
+💍 1번: 즉시 확인`;
+    }
+    if (immersionMode === 'zeigarnik' && immersionPhase === 'hint') {
+      const words = (s.en || "").trim().split(/\s+/);
+      const hintWords = words.slice(0, Math.min(2, words.length)).join(" ");
+      return `[${t.name} > ${sit.title}]
+👤 "${s.trigger || ''}"
+💬 ${hintWords} ...
+
+💭 (문장 완성하기)`;
+    }
+
     const triggerLine = s.trigger ? `👤 "${s.trigger}"` : "";
     const reflexLine = `💬 ${s.en}`;
     const sims = normSim(s.similar).map((x, i) => `• ${x.en}${x.ko ? " (" + x.ko + ")" : ""}`);
@@ -781,13 +1219,40 @@
     scrollToActiveCard();
   }
 
-  // ---------- R1 링 제스처 핸들러 (v1.0.75: 다음/이전 탐색 전용) ----------
+  // ---------- R1 링 제스처 핸들러 (v1.0.76: 시각 몰입 제어 최적화) ----------
   function handleR1SingleTap() {
-    nextSentence(1);
+    if (immersionMode !== 'manual' && immersionPlaying) {
+      if (immersionPhase === 'trigger' || immersionPhase === 'hint' || immersionPhase === 'blackout') {
+        clearTimeout(immersionTimer);
+        immersionPhase = 'full';
+        renderHud();
+        const cfg = SPEED_CONFIG[immersionSpeed] || SPEED_CONFIG.normal;
+        const sit = activeSituation();
+        immersionTimer = setTimeout(() => {
+          if (!immersionPlaying) return;
+          if (sit && sit.sentences) cursor = (cursor + 1) % sit.sentences.length;
+          startImmersionStep();
+        }, cfg.pacingReflex);
+      } else {
+        clearTimeout(immersionTimer);
+        const sit = activeSituation();
+        if (sit && sit.sentences) cursor = (cursor + 1) % sit.sentences.length;
+        startImmersionStep();
+      }
+    } else {
+      nextSentence(1);
+    }
   }
 
   function handleR1DoubleTap() {
-    nextSentence(-1);
+    if (immersionMode !== 'manual' && immersionPlaying) {
+      clearTimeout(immersionTimer);
+      const sit = activeSituation();
+      if (sit && sit.sentences) cursor = (cursor - 1 + sit.sentences.length) % sit.sentences.length;
+      startImmersionStep();
+    } else {
+      nextSentence(-1);
+    }
   }
 
   // ---------- Even Hub 이벤트 수신 (R1 링 디코더) ----------
@@ -910,6 +1375,7 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
 
     $("btnGen").disabled = busy || !hasSit;
     $("btnClear").disabled = !hasSents;
+    if ($("btnImmersionPlay")) $("btnImmersionPlay").disabled = !hasSents;
   }
 
   // ---------- 설정 팝업 ----------
@@ -980,6 +1446,18 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
 
   $("btnR1Single").onclick = handleR1SingleTap;
   $("btnR1Double").onclick = handleR1DoubleTap;
+
+  // 시각 몰입 모드 바인딩
+  $("btnModeManual").onclick = () => setImmersionMode('manual');
+  $("btnModePacing").onclick = () => setImmersionMode('pacing');
+  $("btnModeZeigarnik").onclick = () => setImmersionMode('zeigarnik');
+  $("btnModePulse").onclick = () => setImmersionMode('pulse');
+  $("btnModeChunk").onclick = () => setImmersionMode('chunk');
+
+  $("btnImmersionPlay").onclick = toggleImmersionPlay;
+  $("selImmersionSpeed").onchange = (e) => {
+    immersionSpeed = e.target.value;
+  };
 
   $("btnSettings").onclick = () => openSettings(true);
   $("btnCloseSettings").onclick = () => openSettings(false);
