@@ -2,8 +2,8 @@
   "edition": "202601",
   "package_id": "com.personal.g2englishcoach",
   "name": "G2 English Coach",
-  "version": "1.0.55",
-  "description": "Personal English speaking coach HUD for Even G2",
+  "version": "1.0.71",
+  "description": "Even G2 안경 HUD 실시간 시청각 동기화 코치: 상단 [🔂 1문장 N회차 / 🔁 상황전체 / ⏸ 정지] 배지 및 음성 발화 구간 실시간 HUD 하이라이트(▶) 지원",
   "entrypoint": "index.html",
   "min_sdk_version": "0.1.0",
   "permissions": [
