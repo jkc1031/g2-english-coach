@@ -49,6 +49,7 @@
   #hud .h-en { font-size:19px; font-weight:700; line-height:1.3; margin-top:8px; }
   #hud .h-ko { font-size:14px; line-height:1.3; margin-top:4px; color:#9fe8bf; }
   #hud .h-note { font-size:13px; line-height:1.3; margin-top:6px; }
+  mark.hl-word { background:#2fbf70; color:#04110b; border-radius:3px; padding:0 2px; }
   #hud .h-sim { font-size:12px; line-height:1.3; margin-top:6px; color:#7fd3a0; }
   #hud .h-foot { position:absolute; left:14px; right:14px; bottom:8px; font-size:11px; color:#2a8a57; }
   #hud .h-msg { font-size:16px; margin-top:60px; text-align:center; line-height:1.5; }
@@ -115,6 +116,7 @@
           <div class="setbtns">
             <button id="btnListen">🔊 듣기모드 OFF</button>
             <button id="btnLoop">🔁 카드 반복 OFF</button>
+            <button id="btnHi">✨ 음성 강조 ON</button>
           </div>
           <p class="setnote">듣기모드를 켠 뒤 카드 반복을 켜면, 지금 카드를 1초 간격으로 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요.</p>
         </div>
@@ -133,7 +135,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.28</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.31</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -307,9 +309,9 @@
       const d = document.createElement("div");
       d.style.cssText = "border-top:1px solid #263040;padding:8px 0;cursor:pointer";
       d.innerHTML = s.prompt
-        ? `<div class="en">${i + 1}. [프롬프트] ${escapeHtml(s.en)}</div>`
-        : `<div class="en">${i + 1}. ${escapeHtml(s.en)}</div><div class="ko">${escapeHtml(s.ko)}</div>` + (s.dialog && settings.showDialog !== false
-            ? `<div class="ko">↳ 나: ${escapeHtml(s.dialog.reply.en)}</div><div class="ko">↳ 상대: ${escapeHtml(s.dialog.follow.en)}</div>`
+        ? `<div class="en">${i + 1}. [프롬프트] ${enHtml(s.en)}</div>`
+        : `<div class="en">${i + 1}. ${enHtml(s.en)}</div><div class="ko">${escapeHtml(s.ko)}</div>` + (s.dialog && settings.showDialog !== false
+            ? `<div class="ko">↳ 나: ${enHtml(s.dialog.reply.en)}</div><div class="ko">↳ 상대: ${enHtml(s.dialog.follow.en)}</div>`
             : `<div class="ko" style="color:#b45309">대화 형식 전환 전</div>`);
       d.onclick = () => { cursor = i; renderHud(); const at = activeTopic(); speakSentence(at && at.sentences[i]); };
       box.appendChild(d);
@@ -331,6 +333,34 @@
   }
 
   // ---------- G2 HUD 렌더링 (스몰톡 대화 형식) ----------
+  // ---------- 음성에 맞춰 단어 강조 ----------
+  function escAttr(t) { return String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
+  function enHtml(t) { return `<span class="hl-src" data-raw="${escAttr(t)}">${escapeHtml(t)}</span>`; }
+  function paintWord(text, start, len) {
+    if (settings.hiOn === false) return;
+    glassHi = { text, start, len };
+    pushSentenceToGlasses();                     // 안경 화면 (전송은 내부에서 묶어서 처리)
+    document.querySelectorAll(".hl-src").forEach(el => {
+      if (el.dataset.raw !== text) return;
+      const src = el.dataset.raw;
+      el.innerHTML = escapeHtml(src.slice(0, start))
+        + `<mark class="hl-word">${escapeHtml(src.slice(start, start + len))}</mark>`
+        + escapeHtml(src.slice(start + len));
+    });
+  }
+  function clearWord() {
+    if (glassHi) { glassHi = null; pushSentenceToGlasses(); }
+    document.querySelectorAll(".hl-src").forEach(el => { el.textContent = el.dataset.raw; });
+  }
+  function wordAt(text, idx) {                 // 해당 위치가 들어 있는 단어의 [시작, 길이]
+    let a = Math.max(0, Math.min(idx, text.length - 1));
+    while (a < text.length && /\s/.test(text[a])) a++;
+    if (a >= text.length) return [0, 0];
+    let st = a; while (st > 0 && !/\s/.test(text[st - 1])) st--;
+    let en = a; while (en < text.length && !/\s/.test(text[en])) en++;
+    return [st, en - st];
+  }
+
   function renderHud() {
     const hud = $("hud");
     queueMicrotask(pushSentenceToGlasses);
@@ -351,26 +381,26 @@
     if (s.prompt) {
       hud.innerHTML = `
         <div class="h-top"><span>${escapeHtml(t.name)} · 프롬프트</span><span>${cursor + 1}/${t.sentences.length}</span></div>
-        <div class="h-scroll"><div class="h-line" style="white-space:pre-wrap">${escapeHtml(s.en)}</div></div>
+        <div class="h-scroll"><div class="h-line" style="white-space:pre-wrap">${enHtml(s.en)}</div></div>
         <div class="h-foot">R ×1 다음 · ← → 이동</div>`;
       return;
     }
     hud.classList.toggle("no-ko", settings.showKo === false);
     const useDialog = s.dialog && settings.showDialog !== false;
     const body = useDialog ? `
-      <div class="h-line"><span class="h-lab">상대</span>${escapeHtml(s.en)}</div>
+      <div class="h-line"><span class="h-lab">상대</span>${enHtml(s.en)}</div>
       <div class="h-ko">(${escapeHtml(s.ko)})</div>
-      <div class="h-line"><span class="h-lab">나</span>${escapeHtml(s.dialog.reply.en)}</div>
+      <div class="h-line"><span class="h-lab">나</span>${enHtml(s.dialog.reply.en)}</div>
       <div class="h-ko">(${escapeHtml(s.dialog.reply.ko)})</div>
-      <div class="h-line"><span class="h-lab">상대</span>${escapeHtml(s.dialog.follow.en)}</div>
+      <div class="h-line"><span class="h-lab">상대</span>${enHtml(s.dialog.follow.en)}</div>
       <div class="h-ko">(${escapeHtml(s.dialog.follow.ko)})</div>` : `
-      <div class="h-line">${escapeHtml(s.en)}</div>
+      <div class="h-line">${enHtml(s.en)}</div>
       <div class="h-ko">(${escapeHtml(s.ko)})</div>
       ${s.dialog ? "" : '<div class="h-note" style="color:#2a8a57">대화 형식 전환 전 · 웹에서 대화 형식 ON</div>'}`;
     const extra = settings.showExtra ? `
       ${s.grammar ? `<div class="h-note">문법 · ${escapeHtml(s.grammar)}</div>` : ""}
       ${s.idiom ? `<div class="h-note">숙어 · ${escapeHtml(s.idiom)}</div>` : ""}
-      ${simList(s).map((x, i) => `<div class="h-sim">유사${i + 1} · ${escapeHtml(x.en)}${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}` : "";
+      ${simList(s).map((x, i) => `<div class="h-sim">유사${i + 1} · ${enHtml(x.en)}${x.ko ? `<br>(${escapeHtml(x.ko)})` : ""}</div>`).join("")}` : "";
     hud.innerHTML = `
       <div class="h-top"><span>${escapeHtml(t.name)} · ${t.level}</span><span>${cursor + 1}/${t.sentences.length}</span></div>
       <div class="h-scroll">${body}${extra}</div>
@@ -637,20 +667,28 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
 
   // ---------- 이븐 G2 화면 연결 ----------
   const clip = (s, n) => String(s || "-");   // 글자 수 제한 없음 (n은 무시)
+  // 안경 화면은 글자 색을 못 바꾸므로, 읽는 단어를 대문자로 바꿔서 강조한다
+  let glassHi = null;   // {text, start, len}
+  function gTxt(raw, n) {
+    const c = clip(raw, n);
+    if (!glassHi || glassHi.text !== raw || glassHi.start >= c.length) return c;
+    const a = glassHi.start, b = Math.min(c.length, a + glassHi.len);
+    return c.slice(0, a) + c.slice(a, b).toUpperCase() + c.slice(b);
+  }
   function glassesSentenceText(t, s, idx) {
     if (s.prompt) return `[${t.name} · 프롬프트 ${idx + 1}/${t.sentences.length}]\n` + String(s.en || "");
     const head = `[${t.name} · ${t.level} ${idx + 1}/${t.sentences.length}]`;
     const useDialog = s.dialog && settings.showDialog !== false;
     const lines = useDialog
       ? [head,
-         "상대: " + clip(s.en, 60), "(" + clip(s.ko, 40) + ")",
-         "나: " + clip(s.dialog.reply.en, 60), "(" + clip(s.dialog.reply.ko, 40) + ")",
-         "상대: " + clip(s.dialog.follow.en, 60), "(" + clip(s.dialog.follow.ko, 40) + ")"]
-      : [head, clip(s.en, 60), "(" + clip(s.ko, 40) + ")", ...(s.dialog ? [] : ["(대화 형식 전환 전)"])];
+         "상대: " + gTxt(s.en, 60), "(" + clip(s.ko, 40) + ")",
+         "나: " + gTxt(s.dialog.reply.en, 60), "(" + clip(s.dialog.reply.ko, 40) + ")",
+         "상대: " + gTxt(s.dialog.follow.en, 60), "(" + clip(s.dialog.follow.ko, 40) + ")"]
+      : [head, gTxt(s.en, 60), "(" + clip(s.ko, 40) + ")", ...(s.dialog ? [] : ["(대화 형식 전환 전)"])];
     if (settings.showExtra) {
       lines.push("문법: " + clip(s.grammar, 44), "숙어: " + clip(s.idiom, 44));
       if (settings.showKo === false) for (let i = lines.length - 1; i >= 0; i--) if (/^\(/.test(lines[i])) lines.splice(i, 1);
-      simList(s).forEach((x, i) => lines.push("유사" + (i + 1) + ": " + x.en + (x.ko ? " (" + x.ko + ")" : "")));
+      simList(s).forEach((x, i) => lines.push("유사" + (i + 1) + ": " + gTxt(x.en, 200) + (x.ko ? " (" + x.ko + ")" : "")));
     }
     return lines.join("\n");
   }
@@ -825,13 +863,69 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     }
   }
   // 본 문장 → 유사1 → 유사2 순서로 한 문장씩 "만들고 → 재생"을 반복
+  // ---------- 브라우저 내장 음성 (기본 엔진: 요청이 없어 한도 문제가 없음) ----------
+  let enVoice = null;
+  function pickEnVoice() {
+    if (!("speechSynthesis" in window)) return;
+    const en = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    enVoice = en.find(v => /en-US/i.test(v.lang) && /Google|Samantha|Zira|Aria|Natural|Online/i.test(v.name))
+           || en.find(v => /en-US/i.test(v.lang)) || en[0] || null;
+  }
+  if ("speechSynthesis" in window) {
+    pickEnVoice();
+    speechSynthesis.onvoiceschanged = pickEnVoice;
+  }
+  function browserTtsReady() { return "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined"; }
+  function speakBrowser(text, myId) {
+    return new Promise(resolve => {
+      let done = false, guard = null, tick = null, gotBoundary = false;
+      const t0 = Date.now();
+      const cps = 13 * 0.9;                     // 추정용: 영어 평균 초당 글자 수 × 속도(0.9)
+      const finish = () => {
+        if (done) return; done = true;
+        clearTimeout(guard); clearInterval(tick); clearWord(); resolve();
+      };
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      if (enVoice) u.voice = enVoice;
+      u.rate = 0.9; u.pitch = 1; u.volume = 1;
+      u.onboundary = e => {                     // 단어 경계 이벤트(지원하는 음성에서만 옴)
+        if (e.name && e.name !== "word") return;
+        gotBoundary = true;
+        const [st, len] = wordAt(text, e.charIndex);
+        if (len) paintWord(text, st, len);
+      };
+      u.onend = finish;
+      u.onerror = e => {                        // 취소(다음 카드로 넘김)는 오류가 아님
+        if (e.error !== "interrupted" && e.error !== "canceled") setStatus("브라우저 음성 오류: " + e.error);
+        finish();
+      };
+      tick = setInterval(() => {                // 경계 이벤트가 없으면 경과 시간으로 위치를 추정
+        if (gotBoundary) return;
+        const idx = Math.floor((Date.now() - t0) / 1000 * cps);
+        if (idx >= text.length) return;
+        const [st, len] = wordAt(text, idx);
+        if (len) paintWord(text, st, len);
+      }, 100);
+      guard = setTimeout(() => { speechSynthesis.cancel(); finish(); }, 15000 + text.length * 150);  // 멈춤 방지
+      speechSynthesis.resume();
+      speechSynthesis.speak(u);
+    });
+  }
+
   async function speakEnglish(texts) {
     if (!listenOn) return;
     const myId = ++playId;
     player.pause();
+    if (browserTtsReady()) speechSynthesis.cancel();
     const lines = texts.filter(Boolean);
     for (let i = 0; i < lines.length; i++) {
       if (myId !== playId || !listenOn) return;
+      if (browserTtsReady()) {                 // 1순위: 브라우저 음성 (요청 없음, 즉시 재생)
+        listenNote = `${i + 1}/${lines.length} 재생 중`; paintListen();
+        await speakBrowser(lines[i], myId);
+        continue;
+      }
       listenNote = `${i + 1}/${lines.length} 준비 중`; paintListen();
       let url;
       try { url = await getAudioWithRetry(lines[i], myId); }
@@ -872,6 +966,9 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     const lo = !!settings.loopOn, ko = settings.showKo !== false;
     $("btnLoop").textContent = `🔁 카드 반복 ${lo ? "ON" : "OFF"}`;
     $("btnLoop").classList.toggle("primary", lo);
+    const hi = settings.hiOn !== false;
+    $("btnHi").textContent = `✨ 음성 강조 ${hi ? "ON" : "OFF"}`;
+    $("btnHi").classList.toggle("primary", hi);
     $("btnKo").textContent = `🇰🇷 한글 ${ko ? "ON" : "OFF"}`;
     $("btnKo").classList.toggle("primary", ko);
   }
@@ -888,6 +985,12 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     settings.loopOn = !settings.loopOn;
     persistSettings(); paintToggles();
     setStatus(`카드 반복 ${settings.loopOn ? "ON · 지금 카드를 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요" : "OFF"}`);
+  };
+  $("btnHi").onclick = () => {
+    settings.hiOn = settings.hiOn === false;     // 기본 ON
+    persistSettings(); paintToggles();
+    if (!settings.hiOn) clearWord();
+    setStatus(`음성 강조 ${settings.hiOn ? "ON · 읽는 단어가 밝게 표시됩니다" : "OFF"}`);
   };
   $("btnKo").onclick = () => {
     settings.showKo = settings.showKo === false;
@@ -907,6 +1010,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     } else {
       playId++;
       player.pause();
+      if (browserTtsReady()) speechSynthesis.cancel();
       listenNote = ""; paintListen();
       setStatus("듣기모드 OFF");
     }
