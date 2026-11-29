@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.76</title>
+<title>G2 English Coach v1.0.77</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -170,11 +170,19 @@
         </div>
         <div class="row" style="gap:6px;align-items:center">
           <button id="btnImmersionPlay" class="primary" style="padding:5px 12px;font-size:11px;border-radius:6px;cursor:pointer">▶ 자동 순환 시작</button>
-          <select id="selImmersionSpeed" style="padding:4px 8px;font-size:11px;background:#131a2a;color:#cbd5e1;border:1px solid #334155;border-radius:6px;cursor:pointer">
-            <option value="slow">🐢 여유롭게</option>
-            <option value="normal" selected>⚡ 보통 (추천)</option>
-            <option value="fast">🚀 빠르게</option>
-          </select>
+          <div class="row" style="gap:4px;align-items:center">
+            <span style="font-size:11px;color:#94a3b8">⏱️ 노출 주기:</span>
+            <select id="selImmersionSeconds" style="padding:4px 8px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px;cursor:pointer">
+              <option value="5">5초 (빠른 회전)</option>
+              <option value="10">10초</option>
+              <option value="15" selected>15초 (추천 · 여유)</option>
+              <option value="20">20초</option>
+              <option value="30">30초 (편안한 섀도잉)</option>
+              <option value="40">40초</option>
+              <option value="50">50초</option>
+              <option value="60">60초 (1분 집중)</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -758,67 +766,70 @@
   // =========================================================================
   let immersionMode = 'manual'; // 'manual' | 'pacing' | 'zeigarnik' | 'pulse' | 'chunk'
   let immersionPlaying = false;
-  let immersionSpeed = 'normal'; // 'slow' | 'normal' | 'fast'
+  let immersionSeconds = 15; // 5 | 10 | 15 | 20 | 30 | 40 | 50 | 60 (사용자 직접 지정 초)
   let immersionPhase = 'full'; // 'trigger' | 'hint' | 'reflex' | 'blackout' | 'chunk' | 'full'
   let immersionTimer = null;
   let chunkWords = [];
   let chunkIdx = 0;
 
-  const SPEED_CONFIG = {
-    slow: {
-      pacingTrigger: 3500,
-      pacingReflex: 5000,
-      zeigarnikTrigger: 2200,
-      zeigarnikHint: 2500,
-      zeigarnikFull: 4500,
-      pulseActive: 7000,
-      pulseBlackout: 8500,
-      chunkDuration: 1000,
-      chunkFullWait: 2500
-    },
-    normal: {
-      pacingTrigger: 2400,
-      pacingReflex: 3800,
-      zeigarnikTrigger: 1600,
-      zeigarnikHint: 1800,
-      zeigarnikFull: 3400,
-      pulseActive: 5500,
-      pulseBlackout: 6500,
-      chunkDuration: 750,
-      chunkFullWait: 1800
-    },
-    fast: {
-      pacingTrigger: 1600,
-      pacingReflex: 2500,
-      zeigarnikTrigger: 1100,
-      zeigarnikHint: 1200,
-      zeigarnikFull: 2200,
-      pulseActive: 3800,
-      pulseBlackout: 4500,
-      chunkDuration: 550,
-      chunkFullWait: 1200
-    }
+  function getImmersionTimings(totalSec) {
+    const sec = parseInt(totalSec, 10) || 15;
+    const ms = Math.max(4000, sec * 1000);
+
+    // 1. 시간차 핑퐁: 질문에 약 32% 배분(최소 1.8초, 최대 8초), 나머지 답변 노출
+    const pacingTrigger = Math.min(Math.max(1800, Math.round(ms * 0.32)), 8000);
+    const pacingReflex = Math.max(1800, ms - pacingTrigger);
+
+    // 2. 자이가르닉: 질문 25%, 힌트 25%, 완성문 50%
+    const zeigarnikTrigger = Math.min(Math.max(1200, Math.round(ms * 0.25)), 6000);
+    const zeigarnikHint = Math.min(Math.max(1500, Math.round(ms * 0.25)), 6000);
+    const zeigarnikFull = Math.max(2000, ms - zeigarnikTrigger - zeigarnikHint);
+
+    // 3. 간헐적 팝업: 문장 노출 45%, 안경 화면 암전(투명 시야) 휴식 55%
+    const pulseActive = Math.round(ms * 0.45);
+    const pulseBlackout = ms - pulseActive;
+
+    // 4. 청크 플래시: 청크당 표시 간격 및 전체 문장 마무리 대기
+    const chunkDuration = Math.min(Math.max(650, Math.round(ms * 0.07)), 2200);
+    const chunkFullWait = Math.max(1600, Math.round(ms * 0.38));
+
+    return {
+      sec,
+      ms,
+      pacingTrigger,
+      pacingReflex,
+      zeigarnikTrigger,
+      zeigarnikHint,
+      zeigarnikFull,
+      pulseActive,
+      pulseBlackout,
+      chunkDuration,
+      chunkFullWait
+    };
+  }
+
+  const MODE_NAMES = {
+    manual: "수동 제어",
+    pacing: "1. 시간차 핑퐁",
+    zeigarnik: "2. 자이가르닉",
+    pulse: "3. 간헐적 팝업",
+    chunk: "4. 청크 플래시"
   };
 
   const MODE_INFO = {
     manual: {
-      badge: "💍 수동 제어 대기 중",
       guide: "💡 <b>수동 제어:</b> R1 링 터치나 카드 클릭으로 내가 원할 때 직접 넘겨봅니다."
     },
     pacing: {
-      badge: "⏱️ 1. 시간차 핑퐁 작동 중",
-      guide: "⏱️ <b>시간차 핑퐁:</b> 상대방 질문 노출 ➔ 2.5초 후 내 답변 팝업 ➔ 다음 문장으로 자동 순환합니다."
+      guide: "⏱️ <b>시간차 핑퐁:</b> 상대방 질문 노출 ➔ 뇌가 답변을 생각할 시간 대기 ➔ 내 1초 반사 답변 팝업 ➔ 다음 문장 순환"
     },
     zeigarnik: {
-      badge: "🕳️ 2. 자이가르닉 작동 중",
-      guide: "🕳️ <b>자이가르닉:</b> 질문 ➔ 내 답변 첫 1~2단어 힌트 ➔ 완성문 노출로 뇌의 호기심과 집중도를 높입니다."
+      guide: "🕳️ <b>자이가르닉:</b> 질문 ➔ 내 답변 첫 1~2단어 힌트 ➔ 완성문 노출로 뇌의 호기심과 기억 정착을 극대화합니다."
     },
     pulse: {
-      badge: "🌙 3. 간헐적 팝업 작동 중",
-      guide: "🌙 <b>간헐적 팝업:</b> 문장 노출 후 6~8초간 안경 화면 암전(투명 시야) 휴식을 거쳐 새로운 문장이 툭 팝업됩니다."
+      guide: "🌙 <b>간헐적 팝업:</b> 문장 노출 후 안경 화면 암전(투명 시야) 휴식을 거쳐 새로운 문장이 시야에 툭 팝업됩니다."
     },
     chunk: {
-      badge: "🔤 4. 청크 플래시 작동 중",
       guide: "🔤 <b>청크 플래시:</b> 눈동자 이동 없이 시야 중앙에 2~3단어 덩어리가 꽂히듯 교체 투사됩니다."
     }
   };
@@ -898,8 +909,8 @@
         badge.style.background = "#1e293b";
         badge.style.color = "#94a3b8";
       } else if (immersionPlaying) {
-        const info = MODE_INFO[immersionMode] || {};
-        badge.textContent = info.badge || "작동 중";
+        const modeName = MODE_NAMES[immersionMode] || immersionMode;
+        badge.textContent = `${modeName} (${immersionSeconds}초 주기)`;
         badge.style.background = "#064e3b";
         badge.style.color = "#34d399";
       } else {
@@ -921,7 +932,7 @@
       return;
     }
 
-    const cfg = SPEED_CONFIG[immersionSpeed] || SPEED_CONFIG.normal;
+    const cfg = getImmersionTimings(immersionSeconds);
     const s = sit.sentences[cursor];
 
     if (immersionMode === 'pacing') {
@@ -1135,7 +1146,7 @@
       return `<div class="h-sim" style="padding:2px 8px">${escapeHtml(txt)}</div>`;
     }).join("");
 
-    const footInfo = immersionPlaying ? `[${MODE_INFO[immersionMode].badge}]` : "💍 1번: 다음 문장 ▶ | 2번: 이전 문장 ◀";
+    const footInfo = immersionPlaying ? `[${MODE_NAMES[immersionMode]} · ${immersionSeconds}초 주기 작동 중]` : "💍 1번: 다음 문장 ▶ | 2번: 이전 문장 ◀";
 
     hud.innerHTML = `
       <div class="h-top">
@@ -1226,7 +1237,7 @@
         clearTimeout(immersionTimer);
         immersionPhase = 'full';
         renderHud();
-        const cfg = SPEED_CONFIG[immersionSpeed] || SPEED_CONFIG.normal;
+        const cfg = getImmersionTimings(immersionSeconds);
         const sit = activeSituation();
         immersionTimer = setTimeout(() => {
           if (!immersionPlaying) return;
@@ -1455,8 +1466,12 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
   $("btnModeChunk").onclick = () => setImmersionMode('chunk');
 
   $("btnImmersionPlay").onclick = toggleImmersionPlay;
-  $("selImmersionSpeed").onchange = (e) => {
-    immersionSpeed = e.target.value;
+  $("selImmersionSeconds").onchange = (e) => {
+    immersionSeconds = parseInt(e.target.value, 10) || 15;
+    updateImmersionControls();
+    if (immersionPlaying && immersionMode !== 'manual') {
+      startImmersionStep();
+    }
   };
 
   $("btnSettings").onclick = () => openSettings(true);
