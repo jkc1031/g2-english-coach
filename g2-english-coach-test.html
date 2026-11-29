@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.58</title>
+<title>G2 English Coach v1.0.72</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -11,7 +11,13 @@
   header { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
   header h1 { font-size:16px; margin:0; }
   main { display:grid; grid-template-columns: 300px 1fr; gap:16px; padding:16px; max-width:1200px; margin:0 auto; }
-  @media (max-width:900px){ main{ grid-template-columns:1fr; } }
+  #secSituation { order: 1; }
+  #secHud { order: 2; }
+  @media (max-width:900px){ 
+    main { grid-template-columns:1fr; padding:10px; gap:12px; } 
+    #secHud { order: 1; } /* 스마트폰 최상단에 안경 HUD 화면 우선 배치 */
+    #secSituation { order: 2; } /* 스몰톡 상황실은 HUD 아래로 배치 */
+  }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
   h2 { font-size:13px; color:var(--sub); text-transform:uppercase; letter-spacing:.05em; margin:0 0 10px; }
   button { font:inherit; color:var(--txt); background:#1d2431; border:1px solid var(--line); border-radius:10px; padding:7px 12px; cursor:pointer; }
@@ -118,13 +124,13 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.67</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.72</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
 <main>
   <!-- 왼쪽: 주제 & 세부 상황 관리 (트리형 스몰톡 상황실) -->
-  <section class="card">
+  <section id="secSituation" class="card">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
       <h2 style="margin:0">스몰톡 상황실</h2>
       <button id="btnNewTopicReset" style="font-size:11px;padding:3px 8px;background:transparent;border:1px solid #334155;color:var(--sub);border-radius:6px;cursor:pointer" title="주제 입력창을 비우고 새 주제 시작">새 주제 쓰기</button>
@@ -147,7 +153,7 @@
     <div id="topicList"></div>
   </section>
 
-  <section>
+  <section id="secHud">
     <!-- G2 스마트안경 HUD 화면 (640 × 350) -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
@@ -601,7 +607,7 @@
     save(); refreshAll();
   }
 
-  // ---------- 원어민 TTS 음성 리딩 컨트롤러 (v1.0.71: 1문장 반복 vs 상황전체 반복 완벽 분리) ----------
+  // ---------- 원어민 TTS 음성 리딩 컨트롤러 (v1.0.72: 1문장 반복 vs 상황전체 반복 완벽 분리) ----------
   let playMode = null; // null | "single_loop" | "situation_loop" | "all_situations"
   let lastLoopMode = localStorage.getItem("g2coach.lastLoopMode") || "situation_loop"; // "single_loop" | "situation_loop"
   let playSituationIndex = 0;
@@ -636,12 +642,19 @@
     window.speechSynthesis.onvoiceschanged = () => { getBestVoice(); };
   }
 
+  function unlockAudio() {
+    if ('speechSynthesis' in window && window.speechSynthesis.paused) {
+      try { window.speechSynthesis.resume(); } catch (e) {}
+    }
+  }
+
   function speakText(text, rate = 0.95, onEnd = null) {
     if (!('speechSynthesis' in window) || !text) {
       if (onEnd) onEnd();
       return;
     }
     try {
+      unlockAudio();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'en-US';
       u.rate = rate;
@@ -1437,7 +1450,7 @@
     renderSentencesHighlight();
   }
 
-  // ---------- R1 링 제스처 핸들러 (v1.0.71) ----------
+  // ---------- R1 링 제스처 핸들러 (v1.0.72) ----------
   function handleR1SingleTap() {
     if (lastDiffResult && (Date.now() - lastDiffTime < 30000)) {
       lastDiffResult = null;

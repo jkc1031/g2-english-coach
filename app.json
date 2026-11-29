@@ -2,8 +2,8 @@
   "edition": "202601",
   "package_id": "com.personal.g2englishcoach",
   "name": "G2 English Coach",
-  "version": "1.0.71",
-  "description": "Even G2 안경 HUD 실시간 시청각 동기화 코치: 상단 [🔂 1문장 N회차 / 🔁 상황전체 / ⏸ 정지] 배지 및 음성 발화 구간 실시간 HUD 하이라이트(▶) 지원",
+  "version": "1.0.72",
+  "description": "Even G2 안경 연동 실전 스몰톡 코치: 모바일 화면 최상단에 G2 안경 HUD 화면 우선 배치 및 모바일 오디오 언락 안전성 강화 (v1.0.72)",
   "entrypoint": "index.html",
   "min_sdk_version": "0.1.0",
   "permissions": [
