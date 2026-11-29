@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.45</title>
+<title>G2 English Coach v1.0.46</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.45</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.46</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -114,7 +114,7 @@
         <div class="setgroup">
           <div class="setgroup-title">🎧 듣기</div>
           <div class="setbtns">
-            <button id="btnListen">🔊 듣기모드 OFF</button>
+            <button id="btnListen">🔊 듣기모드 ON</button>
             <button id="btnLoop">🔁 전체 카드 반복 ON</button>
           </div>
           <p class="setnote">듣기모드를 켠 뒤 카드 반복을 켜면, 지금 카드를 1초 간격으로 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요.</p>
@@ -134,7 +134,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.45</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.46</span></h2>
       </div>
       <div class="glass-wrap">
         <div class="glass-scale" id="glassScale">
@@ -1148,6 +1148,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     persistSettings(); refreshAll();
     setStatus(`한글 해석 ${settings.showKo === false ? "OFF" : "ON"}`);
   };
+  paintListen();   // 시작할 때 현재 상태(기본 ON)를 버튼에 바로 표시
   $("btnListen").onclick = () => {
     listenOn = !listenOn; listenPaused = !listenOn; paintToggles();
     localStorage.setItem(LISTEN_KEY, listenOn ? "on" : "off");
