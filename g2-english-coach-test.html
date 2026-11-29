@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach</title>
+<title>G2 English Coach v1.0.32</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach</h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.32</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -116,7 +116,6 @@
           <div class="setbtns">
             <button id="btnListen">🔊 듣기모드 OFF</button>
             <button id="btnLoop">🔁 카드 반복 OFF</button>
-            <button id="btnHi">✨ 음성 강조 ON</button>
           </div>
           <p class="setnote">듣기모드를 켠 뒤 카드 반복을 켜면, 지금 카드를 1초 간격으로 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요.</p>
         </div>
@@ -135,7 +134,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.31</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.32</span></h2>
         <div class="row">
           <label class="empty">확대</label>
           <select id="zoom">
@@ -337,7 +336,6 @@
   function escAttr(t) { return String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
   function enHtml(t) { return `<span class="hl-src" data-raw="${escAttr(t)}">${escapeHtml(t)}</span>`; }
   function paintWord(text, start, len) {
-    if (settings.hiOn === false) return;
     glassHi = { text, start, len };
     pushSentenceToGlasses();                     // 안경 화면 (전송은 내부에서 묶어서 처리)
     document.querySelectorAll(".hl-src").forEach(el => {
@@ -966,9 +964,6 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     const lo = !!settings.loopOn, ko = settings.showKo !== false;
     $("btnLoop").textContent = `🔁 카드 반복 ${lo ? "ON" : "OFF"}`;
     $("btnLoop").classList.toggle("primary", lo);
-    const hi = settings.hiOn !== false;
-    $("btnHi").textContent = `✨ 음성 강조 ${hi ? "ON" : "OFF"}`;
-    $("btnHi").classList.toggle("primary", hi);
     $("btnKo").textContent = `🇰🇷 한글 ${ko ? "ON" : "OFF"}`;
     $("btnKo").classList.toggle("primary", ko);
   }
@@ -985,12 +980,6 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     settings.loopOn = !settings.loopOn;
     persistSettings(); paintToggles();
     setStatus(`카드 반복 ${settings.loopOn ? "ON · 지금 카드를 계속 반복합니다. 다음 카드는 다음 버튼으로 넘어가세요" : "OFF"}`);
-  };
-  $("btnHi").onclick = () => {
-    settings.hiOn = settings.hiOn === false;     // 기본 ON
-    persistSettings(); paintToggles();
-    if (!settings.hiOn) clearWord();
-    setStatus(`음성 강조 ${settings.hiOn ? "ON · 읽는 단어가 밝게 표시됩니다" : "OFF"}`);
   };
   $("btnKo").onclick = () => {
     settings.showKo = settings.showKo === false;
