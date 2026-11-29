@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.77</title>
+<title>G2 English Coach v1.0.78</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -196,8 +196,89 @@
       </div>
 
       <!-- 모드별 실시간 설명 및 가이드 바 -->
-      <div id="immersionGuideText" style="font-size:11px;color:#94a3b8;line-height:1.5;background:#090d16;padding:8px 10px;border-radius:6px;border:1px solid #1e293b">
+      <div id="immersionGuideText" style="font-size:11px;color:#94a3b8;line-height:1.5;background:#090d16;padding:8px 10px;border-radius:6px;border:1px solid #1e293b;margin-bottom:10px">
         💡 <b>수동 제어:</b> R1 링 터치나 카드 클릭으로 내가 원할 때 직접 넘겨봅니다.
+      </div>
+
+      <!-- ⚙️ 4대 모드별 개별 속도 맞춤 제어 패널 -->
+      <div style="background:#090d16;border:1px solid #1e293b;border-radius:8px;padding:10px">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:12px;font-weight:700;color:#34d399">⚙️ 4대 몰입 모드별 독립 속도 제어</span>
+          <button id="btnResetSpeeds" class="secondary" style="padding:2px 8px;font-size:10px;border-radius:4px;cursor:pointer">초기값 복원</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:8px">
+          <!-- 1. 시간차 핑퐁 (1초 즉시 확인) -->
+          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
+            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
+              <span style="font-size:11px;font-weight:700;color:#f8fafc">⏱️ 1. 시간차 핑퐁</span>
+              <span style="font-size:10px;color:#94a3b8">1초 즉시 확인</span>
+            </div>
+            <select id="selSpeedPacing" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
+              <option value="5">5초 (빠른 회전)</option>
+              <option value="10">10초</option>
+              <option value="15" selected>15초 (추천 · 여유)</option>
+              <option value="20">20초</option>
+              <option value="30">30초 (편안한 섀도잉)</option>
+              <option value="40">40초</option>
+              <option value="50">50초</option>
+              <option value="60">60초 (1분 집중)</option>
+            </select>
+          </div>
+
+          <!-- 2. 자이가르닉 (문장 완성하기) -->
+          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
+            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
+              <span style="font-size:11px;font-weight:700;color:#f8fafc">🕳️ 2. 자이가르닉</span>
+              <span style="font-size:10px;color:#94a3b8">문장 완성하기</span>
+            </div>
+            <select id="selSpeedZeigarnik" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
+              <option value="5">5초 (빠른 회전)</option>
+              <option value="10">10초</option>
+              <option value="15" selected>15초 (추천 · 여유)</option>
+              <option value="20">20초</option>
+              <option value="30">30초 (편안한 섀도잉)</option>
+              <option value="40">40초</option>
+              <option value="50">50초</option>
+              <option value="60">60초 (1분 집중)</option>
+            </select>
+          </div>
+
+          <!-- 3. 간헐적 팝업 -->
+          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
+            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
+              <span style="font-size:11px;font-weight:700;color:#f8fafc">🌙 3. 간헐적 팝업</span>
+              <span style="font-size:10px;color:#94a3b8">투명 시야 암전</span>
+            </div>
+            <select id="selSpeedPulse" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
+              <option value="5">5초</option>
+              <option value="10">10초</option>
+              <option value="15">15초</option>
+              <option value="20" selected>20초 (추천 · 8s 암전)</option>
+              <option value="30">30초 (여유 휴식)</option>
+              <option value="40">40초</option>
+              <option value="50">50초</option>
+              <option value="60">60초 (1분 주기)</option>
+            </select>
+          </div>
+
+          <!-- 4. 청크 플래시 -->
+          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
+            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
+              <span style="font-size:11px;font-weight:700;color:#f8fafc">🔤 4. 청크 플래시</span>
+              <span style="font-size:10px;color:#94a3b8">중앙 스트리밍</span>
+            </div>
+            <select id="selSpeedChunk" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
+              <option value="5">5초 (초고속 스트림)</option>
+              <option value="10" selected>10초 (추천 · 적정)</option>
+              <option value="15">15초 (여유 청크)</option>
+              <option value="20">20초</option>
+              <option value="30">30초</option>
+              <option value="40">40초</option>
+              <option value="50">50초</option>
+              <option value="60">60초</option>
+            </select>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -766,21 +847,67 @@
   // =========================================================================
   let immersionMode = 'manual'; // 'manual' | 'pacing' | 'zeigarnik' | 'pulse' | 'chunk'
   let immersionPlaying = false;
-  let immersionSeconds = 15; // 5 | 10 | 15 | 20 | 30 | 40 | 50 | 60 (사용자 직접 지정 초)
+  let immersionSeconds = 15; // 현재 활성 모드의 초
   let immersionPhase = 'full'; // 'trigger' | 'hint' | 'reflex' | 'blackout' | 'chunk' | 'full'
   let immersionTimer = null;
   let chunkWords = [];
   let chunkIdx = 0;
 
+  // 4대 모드별 기본 독립 속도(초)
+  const DEFAULT_MODE_SPEEDS = {
+    pacing: 15,    // 1. 시간차 핑퐁 (1초 즉시 확인)
+    zeigarnik: 15, // 2. 자이가르닉 (문장 완성하기)
+    pulse: 20,     // 3. 간헐적 팝업 (문장 9s + 암전 휴식 11s)
+    chunk: 10      // 4. 청크 플래시 (단어 덩어리 고속 스트리밍)
+  };
+
+  let modeSpeeds = { ...DEFAULT_MODE_SPEEDS };
+
+  function loadModeSpeeds() {
+    try {
+      const saved = localStorage.getItem('g2_mode_speeds_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        Object.keys(DEFAULT_MODE_SPEEDS).forEach(k => {
+          if (parsed[k] && [5,10,15,20,30,40,50,60].includes(Number(parsed[k]))) {
+            modeSpeeds[k] = Number(parsed[k]);
+          }
+        });
+      }
+    } catch (e) {
+      console.warn("모드 속도 로드 실패:", e);
+    }
+  }
+
+  function saveModeSpeeds() {
+    try {
+      localStorage.setItem('g2_mode_speeds_v1', JSON.stringify(modeSpeeds));
+    } catch (e) {
+      console.warn("모드 속도 저장 실패:", e);
+    }
+  }
+
+  function syncSpeedDropdowns() {
+    if ($("selSpeedPacing")) $("selSpeedPacing").value = String(modeSpeeds.pacing);
+    if ($("selSpeedZeigarnik")) $("selSpeedZeigarnik").value = String(modeSpeeds.zeigarnik);
+    if ($("selSpeedPulse")) $("selSpeedPulse").value = String(modeSpeeds.pulse);
+    if ($("selSpeedChunk")) $("selSpeedChunk").value = String(modeSpeeds.chunk);
+
+    if (immersionMode !== 'manual' && modeSpeeds[immersionMode]) {
+      immersionSeconds = modeSpeeds[immersionMode];
+      if ($("selImmersionSeconds")) $("selImmersionSeconds").value = String(immersionSeconds);
+    }
+  }
+
   function getImmersionTimings(totalSec) {
     const sec = parseInt(totalSec, 10) || 15;
     const ms = Math.max(4000, sec * 1000);
 
-    // 1. 시간차 핑퐁: 질문에 약 32% 배분(최소 1.8초, 최대 8초), 나머지 답변 노출
+    // 1. 시간차 핑퐁 (1초 즉시 확인): 질문에 약 32% 배분(최소 1.8초, 최대 8초), 나머지 답변 노출
     const pacingTrigger = Math.min(Math.max(1800, Math.round(ms * 0.32)), 8000);
     const pacingReflex = Math.max(1800, ms - pacingTrigger);
 
-    // 2. 자이가르닉: 질문 25%, 힌트 25%, 완성문 50%
+    // 2. 자이가르닉 (문장 완성하기): 질문 25%, 힌트 25%, 완성문 50%
     const zeigarnikTrigger = Math.min(Math.max(1200, Math.round(ms * 0.25)), 6000);
     const zeigarnikHint = Math.min(Math.max(1500, Math.round(ms * 0.25)), 6000);
     const zeigarnikFull = Math.max(2000, ms - zeigarnikTrigger - zeigarnikHint);
@@ -808,7 +935,7 @@
     };
   }
 
-  const MODE_NAMES = {
+    const MODE_NAMES = {
     manual: "수동 제어",
     pacing: "1. 시간차 핑퐁",
     zeigarnik: "2. 자이가르닉",
@@ -840,6 +967,11 @@
     clearTimeout(immersionTimer);
     immersionTimer = null;
 
+    if (mode !== 'manual' && modeSpeeds[mode]) {
+      immersionSeconds = modeSpeeds[mode];
+      if ($("selImmersionSeconds")) $("selImmersionSeconds").value = String(immersionSeconds);
+    }
+
     const tabIds = {
       manual: "btnModeManual",
       pacing: "btnModePacing",
@@ -854,7 +986,6 @@
 
     const info = MODE_INFO[mode] || MODE_INFO.manual;
     if ($("immersionGuideText")) $("immersionGuideText").innerHTML = info.guide;
-
     if (mode === 'manual') {
       immersionPlaying = false;
       immersionPhase = 'full';
@@ -1459,6 +1590,9 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
   $("btnR1Double").onclick = handleR1DoubleTap;
 
   // 시각 몰입 모드 바인딩
+  loadModeSpeeds();
+  syncSpeedDropdowns();
+
   $("btnModeManual").onclick = () => setImmersionMode('manual');
   $("btnModePacing").onclick = () => setImmersionMode('pacing');
   $("btnModeZeigarnik").onclick = () => setImmersionMode('zeigarnik');
@@ -1466,11 +1600,53 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
   $("btnModeChunk").onclick = () => setImmersionMode('chunk');
 
   $("btnImmersionPlay").onclick = toggleImmersionPlay;
+
+  // 상단 퀵 노출 주기 선택 (현재 모드 속도 동기화)
   $("selImmersionSeconds").onchange = (e) => {
-    immersionSeconds = parseInt(e.target.value, 10) || 15;
+    const val = parseInt(e.target.value, 10) || 15;
+    immersionSeconds = val;
+    if (immersionMode !== 'manual' && modeSpeeds[immersionMode] !== undefined) {
+      modeSpeeds[immersionMode] = val;
+      saveModeSpeeds();
+      syncSpeedDropdowns();
+    }
     updateImmersionControls();
     if (immersionPlaying && immersionMode !== 'manual') {
       startImmersionStep();
+    }
+  };
+
+  // 4대 모드별 개별 속도 드롭다운 바인딩
+  function bindModeSpeedSelect(id, modeKey) {
+    const el = $(id);
+    if (!el) return;
+    el.onchange = (e) => {
+      const val = parseInt(e.target.value, 10) || 15;
+      modeSpeeds[modeKey] = val;
+      saveModeSpeeds();
+      if (immersionMode === modeKey) {
+        immersionSeconds = val;
+        if ($("selImmersionSeconds")) $("selImmersionSeconds").value = String(val);
+        updateImmersionControls();
+        if (immersionPlaying) startImmersionStep();
+      }
+    };
+  }
+
+  bindModeSpeedSelect("selSpeedPacing", "pacing");
+  bindModeSpeedSelect("selSpeedZeigarnik", "zeigarnik");
+  bindModeSpeedSelect("selSpeedPulse", "pulse");
+  bindModeSpeedSelect("selSpeedChunk", "chunk");
+
+  // 초기값 복원 버튼
+  $("btnResetSpeeds").onclick = () => {
+    modeSpeeds = { ...DEFAULT_MODE_SPEEDS };
+    saveModeSpeeds();
+    syncSpeedDropdowns();
+    if (immersionMode !== 'manual') {
+      immersionSeconds = modeSpeeds[immersionMode];
+      updateImmersionControls();
+      if (immersionPlaying) startImmersionStep();
     }
   };
 
