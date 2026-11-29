@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.46</title>
+<title>G2 English Coach v1.0.47</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.46</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.47</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -134,7 +134,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.46</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.47</span></h2>
       </div>
       <div class="glass-wrap">
         <div class="glass-scale" id="glassScale">
@@ -883,7 +883,6 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   // ---------- 음성 영구 캐시 (IndexedDB): 한 번 만든 문장은 새로고침 후에도 Gemini에 다시 요청하지 않음 ----------
   const TTS_DB = "g2ec-tts", TTS_STORE = "pcm", TTS_MAX = 300;
   let ttsLastErr = "";
-  const showTtsNote = msg => { $("ttsNote").textContent = msg; };
   function bytesToB64(bytes) {
     let bin = "";
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -939,58 +938,6 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   function fmtSize(bytes) {
     return bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + " MB" : (bytes / 1024).toFixed(1) + " KB";
   }
-  async function refreshTtsInfo() {
-    try {
-      const db = await ttsDb();
-      const all = await idbReq(db.transaction(TTS_STORE).objectStore(TTS_STORE).getAll());
-      const bytes = all.reduce((sum, r) => sum + (r.pcm?.byteLength || 0), 0);
-      showTtsNote(`저장된 음성 ${all.length}문장 · ${fmtSize(bytes)} (최대 ${TTS_MAX}문장)`);
-    } catch (e) {
-      showTtsNote(`저장소 사용 불가: ${ttsLastErr || e.message || e}`);
-    }
-  }
-  $("btnClearTts").onclick = async () => {
-    ttsCache.clear();
-    try {
-      const { count, bytes } = await ttsDiskClear();
-      const msg = count ? `음성 캐시 삭제 완료 · ${count}문장 · ${fmtSize(bytes)}` : "삭제할 음성 캐시가 없습니다.";
-      showTtsNote(msg); setStatus(msg);
-    } catch (e) {
-      const msg = `음성 캐시 비우기 실패: ${ttsLastErr || e.message || e}`;
-      showTtsNote(msg); setStatus(msg);
-    }
-  };
-  $("btnExportTts").onclick = async () => {
-    try {
-      const db = await ttsDb();
-      const all = await idbReq(db.transaction(TTS_STORE).objectStore(TTS_STORE).getAll());
-      const items = all.map(r => ({ key: r.key, rate: r.rate, t: r.t, pcm: bytesToB64(new Uint8Array(r.pcm)) }));
-      const blob = new Blob([JSON.stringify({ app: "g2-english-coach", v: 1, items })], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `g2-tts-cache-${Date.now()}.json`;
-      a.click();
-      showTtsNote(`내보내기 완료 · ${items.length}문장`);
-    } catch (e) { showTtsNote(`내보내기 실패: ${ttsLastErr || e.message || e}`); }
-  };
-  $("btnImportTts").onclick = () => $("ttsFile").click();
-  $("ttsFile").onchange = async e => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const json = JSON.parse(await file.text());
-      if (!Array.isArray(json.items)) throw new Error("캐시 파일 형식이 아닙니다.");
-      const db = await ttsDb();
-      const tx = db.transaction(TTS_STORE, "readwrite");
-      const st = tx.objectStore(TTS_STORE);
-      json.items.forEach(it => st.put({ key: it.key, rate: it.rate, t: it.t || Date.now(), pcm: b64ToBytes(it.pcm) }));
-      await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-      await refreshTtsInfo();
-      showTtsNote(`가져오기 완료 · ${json.items.length}문장`);
-    } catch (err) { showTtsNote(`가져오기 실패: ${ttsLastErr || err.message || err}`); }
-  };
-
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 무료 한도(분당 호출 제한) 때문에 실패하면 잠깐 기다렸다가 다시 시도
   async function getAudioWithRetry(text, myId) {
