@@ -2,8 +2,8 @@
   "edition": "202601",
   "package_id": "com.personal.g2englishcoach",
   "name": "G2 English Coach",
-  "version": "1.0.73",
-  "description": "Even G2 안경 연동 실전 스몰톡 코치: 3단계 수직 배치 (이븐G2 화면 -> 스몰톡 상황실 -> 저장된 문장보기) 및 발음교정 카드 정리 (v1.0.73)",
+  "version": "1.0.74",
+  "description": "Even G2 스마트안경 전용 실전 스몰톡 코치: 사운드/TTS/마이크 코드 전면 제거, R1 링 다음/이전 안경 HUD 브라우징 초경량 최적화 (v1.0.74)",
   "entrypoint": "index.html",
   "min_sdk_version": "0.1.0",
   "permissions": [
