@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.78</title>
+<title>G2 English Coach v1.0.87</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
   #hud .h-tip { font-size:12px; line-height:1.35; margin-top:5px; color:#ffeaa7; }
   #hud .h-foot { position:absolute; left:16px; right:16px; bottom:10px; font-size:11px; color:#2a8a57; }
   #hud .h-msg { font-size:16px; margin-top:70px; text-align:center; line-height:1.6; }
-  #hud .h-scroll { position:absolute; top:36px; left:16px; right:16px; bottom:30px; overflow-y:auto; }
+  #hud .h-scroll { position:absolute; top:36px; left:16px; right:16px; bottom:12px; overflow-y:auto; }
   #hud .h-scroll::-webkit-scrollbar { width:4px; }
   #hud .h-scroll::-webkit-scrollbar-thumb { background:#2a8a57; border-radius:2px; }
   #hud .h-line { font-size:17px; line-height:1.4; margin-top:8px; }
@@ -145,16 +145,29 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.76</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.87</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
 <main>
   <!-- 1. 이븐 G2 스마트안경 HUD 화면 (640 × 350) -->
   <section id="secHud" class="card">
-    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
-      <h2 style="margin:0">👓 Even G2 안경 화면 (640 × 350)</h2>
-      <span class="live-dot" style="font-size:12px;color:var(--acc)">안경 디스플레이 실시간 연동 중</span>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <div class="row" style="gap:8px;align-items:center">
+        <h2 style="margin:0">👓 Even G2 안경 화면 (640 × 350)</h2>
+      </div>
+      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+        <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:4px" title="영어 문장을 부분 가려 머릿속 능동 회상 유도">
+          <span style="color:#e2e8f0;font-weight:600">🧠 문장 가리기:</span>
+          <select id="selMaskLevel" style="padding:4px 8px;font-size:12px;font-weight:600;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
+            <option value="100">100% (다보이기 - 기본)</option>
+            <option value="70">70% 보이기 (30% 빈칸)</option>
+            <option value="50">50% 보이기 (50% 빈칸)</option>
+            <option value="30">30% 보이기 (70% 빈칸)</option>
+          </select>
+        </label>
+        <span class="live-dot" style="font-size:12px;color:var(--acc)">안경 디스플레이 실시간 연동 중</span>
+      </div>
     </div>
 
 
@@ -331,8 +344,8 @@
         <div id="sentTitle" style="font-size:14px;font-weight:600;color:var(--acc);margin-top:4px">상황을 선택하세요</div>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
-        <button id="btnGen" class="primary" disabled style="padding:6px 14px;font-size:12px;border-radius:6px;cursor:pointer">➕ 문장 추가</button>
-        <button id="btnClear" class="danger" disabled style="padding:6px 10px;font-size:12px;border-radius:6px;cursor:pointer">🗑️ 전체 비우기</button>
+        <button id="btnGen" class="primary" style="padding:6px 14px;font-size:12px;font-weight:700;border-radius:6px;cursor:pointer">➕ 문장 추가</button>
+        <button id="btnClear" class="danger" disabled style="padding:6px 12px;font-size:12px;border-radius:6px;cursor:pointer">🗑️ 전체 비우기</button>
       </div>
     </div>
     <div class="status" id="status"></div>
@@ -456,11 +469,19 @@
   } catch (e) {
     settings = {};
   }
+  // 구버전 및 지원 종료 모델 캐시 자동 마이그레이션 (gemini-3.5-flash-lite 강제 적용)
+  const legacyModels = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash-exp", "gemini-2.0-flash-thinking-exp-01-21"];
+  const currentModel = (settings && typeof settings.model === "string") ? settings.model.trim() : "";
+  const safeModel = (!currentModel || legacyModels.includes(currentModel)) ? "gemini-3.5-flash-lite" : currentModel;
+
   settings = {
     ...settings,
     keys: Array.isArray(settings.keys) ? settings.keys.filter(Boolean) : (settings.apiKey ? [settings.apiKey] : []),
-    model: settings.model || "gemini-3.5-flash-lite"
+    model: safeModel
   };
+  try {
+    localStorage.setItem(SET_KEY, JSON.stringify(settings));
+  } catch (e) {}
 
   let busy = false;
   let cursor = 0;            // 현재 G2 화면에 보이는 문장 번호
@@ -607,7 +628,12 @@
 
   // 주제 선택 시 (스마트 자동 채움)
   function selectTopic(id) {
-    stopAllSpeech();
+    if (immersionPlaying) {
+      immersionPlaying = false;
+      clearTimeout(immersionTimer);
+      immersionTimer = null;
+      updateImmersionControls();
+    }
     state.activeTopicId = id;
     const t = activeTopic();
     if (t) {
@@ -626,7 +652,12 @@
 
   // 상황 선택 시 (스마트 자동 채움)
   function selectSituation(topicId, sitId) {
-    stopAllSpeech();
+    if (immersionPlaying) {
+      immersionPlaying = false;
+      clearTimeout(immersionTimer);
+      immersionTimer = null;
+      updateImmersionControls();
+    }
     state.activeTopicId = topicId;
     state.activeSituationId = sitId;
     const t = activeTopic();
@@ -755,7 +786,7 @@
     box.innerHTML = "";
 
     if (!sit.sentences || !sit.sentences.length) {
-      box.innerHTML = `<div class="empty"><b>"${escapeHtml(t.name)} > ${escapeHtml(sit.title)}"</b>에 아직 문장이 없습니다.<br>우측 <b>"➕ 문장 추가"</b> 버튼을 누르면 5개의 실전 티키타카 문장이 추가됩니다!</div>`;
+      box.innerHTML = `<div class="empty"><b>"${escapeHtml(t.name)} > ${escapeHtml(sit.title)}"</b>에 아직 문장이 없습니다.<br>위 상황실의 <b>"➕ 문장 추가"</b> 버튼을 누르면 5개의 실전 티키타카 문장이 즉시 추가됩니다!</div>`;
       setButtons();
       return;
     }
@@ -765,15 +796,20 @@
       d.id = `sent-item-${i}`;
       d.className = "st-card" + (i === cursor ? " active" : "");
       
-      const sims = normSim(s.similar);
-      const simHtml = sims.map((x, idx) => `<div class="st-sim">• 다른 표현${idx+1}: <b>${escapeHtml(x.en)}</b>${x.ko ? ' (' + escapeHtml(x.ko) + ')' : ''}</div>`).join("");
-      const tipHtml = s.tip ? `<div class="st-tip">💡 <b>실전 팁:</b> ${escapeHtml(s.tip)}</div>` : "";
+      const isCurRev = (i === cursor && isMaskRevealed);
+      const maskedReply = maskSentence(s.en, isCurRev);
+      const sims = normSim(s.similar).slice(0, 1);
+      const simHtml = sims.map((x) => {
+        const maskedSim = maskSentence(x.en, isCurRev);
+        return `<div class="st-sim">• 다른 표현: <b>${escapeHtml(maskedSim)}</b>${x.ko ? ' (' + escapeHtml(x.ko) + ')' : ''}</div>`;
+      }).join("");
+      const tipHtml = s.tip ? `<div class="st-tip">💡 <b>초보자 해설(문법·숙어):</b> ${escapeHtml(s.tip)}</div>` : "";
       
       d.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
           <div style="flex:1;min-width:0">
             ${s.trigger ? `<div class="st-trigger">👤 <b>상대방:</b> "${escapeHtml(s.trigger)}"</div>` : ""}
-            <div class="st-reply">💬 ${escapeHtml(s.en)}</div>
+            <div class="st-reply">💬 ${escapeHtml(maskedReply)}</div>
             ${s.ko ? `<div class="st-ko">(${escapeHtml(s.ko)})</div>` : ""}
           </div>
           <div class="row" style="gap:4px;flex-shrink:0">
@@ -793,9 +829,15 @@
       }
 
       d.onclick = () => {
-        cursor = i;
+        if (cursor === i && maskLevel !== '100') {
+          isMaskRevealed = !isMaskRevealed;
+        } else {
+          cursor = i;
+          isMaskRevealed = false;
+        }
         renderHud();
         renderSentencesHighlight();
+        pushSentenceToGlasses();
       };
       box.appendChild(d);
     });
@@ -806,10 +848,34 @@
   function renderSentencesHighlight() {
     const sit = activeSituation();
     if (!sit || !sit.sentences) return;
-    sit.sentences.forEach((_, i) => {
+    sit.sentences.forEach((s, i) => {
       const el = $(`sent-item-${i}`);
-      if (el) el.classList.toggle("active", i === cursor);
+      if (el) {
+        el.classList.toggle("active", i === cursor);
+        const rep = el.querySelector(".st-reply");
+        const isCurRev = (i === cursor && isMaskRevealed);
+        if (rep) rep.textContent = "💬 " + maskSentence(s.en, isCurRev);
+        const simEls = el.querySelectorAll(".st-sim");
+        const sims = normSim(s.similar).slice(0, 1);
+        simEls.forEach((se, si) => {
+          if (sims[si]) {
+            const maskedSim = maskSentence(sims[si].en, isCurRev);
+            se.innerHTML = `• 다른 표현: <b>${escapeHtml(maskedSim)}</b>${sims[si].ko ? ' (' + escapeHtml(sims[si].ko) + ')' : ''}`;
+          }
+        });
+      }
     });
+
+    const btnR1 = $("btnR1Single");
+    if (btnR1) {
+      if (maskLevel !== '100' && !isMaskRevealed) {
+        btnR1.innerHTML = '💍 1번 터치 (👀 정답 보기)';
+        btnR1.style.background = '#d97706';
+      } else {
+        btnR1.innerHTML = '💍 1번 터치 (다음 문장 ▶)';
+        btnR1.style.background = '';
+      }
+    }
   }
 
   function scrollToActiveCard() {
@@ -1053,6 +1119,7 @@
   }
 
   function startImmersionStep() {
+    isMaskRevealed = false;
     if (!immersionPlaying || immersionMode === 'manual') return;
     clearTimeout(immersionTimer);
 
@@ -1165,6 +1232,60 @@
   }
 
   // ---------- Even G2 HUD 렌더링 & 안경 텍스트 전송 ----------
+    // ---------- 문장 가리기(Cloze Masking) & 정답 보기 상태 (v1.0.81) ----------
+  let maskLevel = localStorage.getItem("g2_mask_level") || "100";
+  let isMaskRevealed = false;
+
+  function tokenize(text) {
+    const regex = /([a-zA-Z0-9]+(?:['’][a-zA-Z0-9]+)?|[^\s\w]+|\s+)/g;
+    const tokens = [];
+    let m;
+    while ((m = regex.exec(text)) !== null) {
+      if (m[0]) tokens.push(m[0]);
+    }
+    return tokens;
+  }
+
+  function maskSentence(text, forceReveal) {
+    if (!text) return "";
+    if (forceReveal || isMaskRevealed || maskLevel === "100") return text;
+
+    const tokens = tokenize(text);
+    const wordIndices = [];
+    tokens.forEach((tk, idx) => {
+      if (/^[a-zA-Z0-9]/.test(tk)) {
+        wordIndices.push(idx);
+      }
+    });
+
+    const totalWords = wordIndices.length;
+    if (totalWords <= 1) return text;
+
+    let showRatio = 0.70;
+    if (maskLevel === "70") showRatio = 0.70;
+    else if (maskLevel === "50") showRatio = 0.50;
+    else if (maskLevel === "30") showRatio = 0.30;
+
+    // 앞에서부터 노출할 단어 수 계산 (최소 1단어 노출 보장, 최대 전체단어-1)
+    let showCount = Math.round(totalWords * showRatio);
+    if (showCount < 1) showCount = 1;
+    if (showCount >= totalWords) showCount = totalWords - 1;
+
+    // showCount 인덱스부터 끝까지의 단어를 가림 (앞에서부터 showCount개는 그대로 노출)
+    const indicesToHide = new Set();
+    for (let i = showCount; i < totalWords; i++) {
+      indicesToHide.add(wordIndices[i]);
+    }
+
+    return tokens.map((tk, idx) => {
+      if (indicesToHide.has(idx)) {
+        if (tk.length <= 2) return "_".repeat(tk.length);
+        return "_".repeat(Math.min(tk.length, 6));
+      }
+      return tk;
+    }).join("");
+  }
+
   function renderHud() {
     const hud = $("hud");
     queueMicrotask(pushSentenceToGlasses);
@@ -1179,14 +1300,14 @@
       hud.innerHTML = `
         <div class="h-top"><span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span></div>
         <div class="h-msg">문장이 없습니다.<br><span style="font-size:13px;color:#2a8a57">하단의 "➕ 문장 추가"를 누르세요</span></div>
-        <div class="h-foot">💍 R1 링으로 넘기며 학습 준비</div>`;
+        `;
       return;
     }
 
     if (cursor >= sit.sentences.length) cursor = 0;
     if (cursor < 0) cursor = sit.sentences.length - 1;
     const s = sit.sentences[cursor];
-    const rawSims = normSim(s.similar);
+    const rawSims = normSim(s.similar).slice(0, 1);
 
     // 1. Pulse Blackout View
     if (immersionMode === 'pulse' && immersionPhase === 'blackout') {
@@ -1199,7 +1320,7 @@
           <div style="font-size:26px;letter-spacing:8px;color:#1e3a2b;opacity:0.8">· · ·</div>
           <div style="font-size:12px;color:#2a8a57;opacity:0.7">🌙 안경 시야 확보 및 눈 휴식 중 (잠시 후 다음 문장 팝업)</div>
         </div>
-        <div class="h-foot">💍 1번 터치: 다음 문장 즉시 보기 ▶ | 2번: 이전 문장 ◀</div>`;
+        `;
       return;
     }
 
@@ -1218,7 +1339,7 @@
           </div>
           <div style="font-size:11px;color:#2a8a57">시선 고정 청크 플래시</div>
         </div>
-        <div class="h-foot">💍 1번: 전체 즉시 확인 ▶ | 2번: 이전 문장 ◀</div>`;
+        `;
       return;
     }
 
@@ -1238,7 +1359,7 @@
             <div style="font-size:11px;color:#1e3a2b;margin-top:4px">(2.5초 후 답변이 팝업됩니다)</div>
           </div>
         </div>
-        <div class="h-foot">💍 1번 터치: 정답 즉시 확인 ▶ | 2번: 이전 ◀</div>`;
+        `;
       return;
     }
 
@@ -1260,7 +1381,7 @@
             💭 뒷부분을 뇌 속에서 마저 완성해 보세요...
           </div>
         </div>
-        <div class="h-foot">💍 1번 터치: 완성문 즉시 확인 ▶ | 2번: 이전 ◀</div>`;
+        `;
       return;
     }
 
@@ -1270,11 +1391,13 @@
       triggerHtml = `<div style="font-size:14px;color:#94a3b8;margin-bottom:4px;padding:3px 8px">👤 "${escapeHtml(s.trigger)}"</div>`;
     }
 
-    let reflexHtml = `<div class="h-line" style="padding:4px 8px"><span class="en" style="font-size:19px;color:#4dff9a">💬 ${escapeHtml(s.en)}</span></div>`;
+    const maskedReflex = maskSentence(s.en);
+    let reflexHtml = `<div class="h-line" style="padding:4px 8px"><span class="en" style="font-size:19px;color:${!isMaskRevealed && maskLevel !== '100' ? '#fbbf24' : '#4dff9a'}">💬 ${escapeHtml(maskedReflex)}</span></div>`;
 
     const simsHtml = rawSims.map((sm, idx) => {
-      const txt = `• 다른 표현${idx + 1}: ${sm.en}${sm.ko ? " (" + sm.ko + ")" : ""}`;
-      return `<div class="h-sim" style="padding:2px 8px">${escapeHtml(txt)}</div>`;
+      const maskedSm = maskSentence(sm.en);
+      const txt = `• 다른 표현${idx + 1}: ${maskedSm}${sm.ko ? " (" + sm.ko + ")" : ""}`;
+      return `<div class="h-sim" style="padding:2px 8px;color:${!isMaskRevealed && maskLevel !== '100' ? '#e2e8f0' : '#86efac'}">${escapeHtml(txt)}</div>`;
     }).join("");
 
     const footInfo = immersionPlaying ? `[${MODE_NAMES[immersionMode]} · ${immersionSeconds}초 주기 작동 중]` : "💍 1번: 다음 문장 ▶ | 2번: 이전 문장 ◀";
@@ -1282,7 +1405,10 @@
     hud.innerHTML = `
       <div class="h-top">
         <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
-        <span>${cursor + 1}/${sit.sentences.length}</span>
+        <span style="display:flex;align-items:center;gap:6px">
+          ${maskLevel !== '100' ? `<span style="font-size:11px;color:${isMaskRevealed ? '#34d399' : '#fbbf24'}">${isMaskRevealed ? '👀 정답 공개' : '🧠 ' + maskLevel + '% 보이기'}</span>` : ''}
+          <span>${cursor + 1}/${sit.sentences.length}</span>
+        </span>
       </div>
       <div class="h-scroll">
         ${triggerHtml}
@@ -1290,10 +1416,10 @@
         ${s.ko ? `<div class="h-ko" style="padding-left:8px">(${escapeHtml(s.ko)})</div>` : ""}
         <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #2d4f3b">
           ${simsHtml}
-          ${s.tip ? `<div class="h-tip" style="padding-left:8px">💡 ${escapeHtml(s.tip)}</div>` : ""}
+          ${s.tip ? `<div class="h-tip" style="padding-left:8px">💡 초보자 해설: ${escapeHtml(s.tip)}</div>` : ""}
         </div>
       </div>
-      <div class="h-foot">${footInfo}</div>`;
+      `;
   }
 
   function glassesSentenceText(t, sit, s, idx) {
@@ -1312,9 +1438,7 @@
       return `[${t.name} > ${sit.title} · ${idx + 1}/${sit.sentences.length}]
 👤 "${s.trigger || ''}"
 
-💭 (1초 반사 답변 생각하기...)
-
-💍 1번: 즉시 확인`;
+💭 (1초 반사 답변 생각하기...)`;
     }
     if (immersionMode === 'zeigarnik' && immersionPhase === 'hint') {
       const words = (s.en || "").trim().split(/\s+/);
@@ -1327,8 +1451,8 @@
     }
 
     const triggerLine = s.trigger ? `👤 "${s.trigger}"` : "";
-    const reflexLine = `💬 ${s.en}`;
-    const sims = normSim(s.similar).map((x, i) => `• ${x.en}${x.ko ? " (" + x.ko + ")" : ""}`);
+    const reflexLine = `💬 ${maskSentence(s.en)}`;
+    const sims = normSim(s.similar).slice(0, 1).map((x) => `• 다른 표현: ${maskSentence(x.en)}${x.ko ? " (" + x.ko + ")" : ""}`);
 
     return [
       `[${t.name} > ${sit.title} · ${idx + 1}/${sit.sentences.length}]`,
@@ -1337,8 +1461,8 @@
       s.ko ? `(${s.ko})` : "",
       "---",
       ...sims,
-      s.tip ? `💡 ${s.tip}` : "",
-      "💍 1번: 다음 ▶ | 2번: 이전 ◀"
+      s.tip ? `💡 초보자 해설: ${s.tip}` : "",
+      
     ].filter(Boolean).join("\n");
   }
 
@@ -1351,6 +1475,7 @@
   }
 
   function nextSentence(step) {
+    isMaskRevealed = false;
     const sit = activeSituation();
     if (!sit || !sit.sentences || !sit.sentences.length) return;
     const n = sit.sentences.length;
@@ -1363,9 +1488,41 @@
 
   // ---------- R1 링 제스처 핸들러 (v1.0.76: 시각 몰입 제어 최적화) ----------
   function handleR1SingleTap() {
+    // 1. 문장 가리기 모드에서 아직 정답이 안 열렸을 때: 1번 터치는 [정답 즉시 보기]
+    if (maskLevel !== '100' && !isMaskRevealed) {
+      isMaskRevealed = true;
+      renderHud();
+      renderSentencesHighlight();
+      pushSentenceToGlasses();
+
+      clearTimeout(immersionTimer);
+      const sec = immersionSeconds || 15;
+      const sit = activeSituation();
+
+      // 노출 주기가 지나면 자동으로 다음 문장으로 이동 (다시 가림 상태로)
+      immersionTimer = setTimeout(() => {
+        isMaskRevealed = false;
+        if (sit && sit.sentences && sit.sentences.length > 0) {
+          cursor = (cursor + 1) % sit.sentences.length;
+        }
+        if (immersionPlaying && immersionMode !== 'manual') {
+          startImmersionStep();
+        } else {
+          renderHud();
+          renderSentencesHighlight();
+          scrollToActiveCard();
+          pushSentenceToGlasses();
+        }
+      }, sec * 1000);
+      return;
+    }
+
+    // 2. 100% 다보이기 상태이거나 이미 정답이 공개된 상태: 다음 문장으로 즉시 이동
+    isMaskRevealed = false;
+    clearTimeout(immersionTimer);
+
     if (immersionMode !== 'manual' && immersionPlaying) {
       if (immersionPhase === 'trigger' || immersionPhase === 'hint' || immersionPhase === 'blackout') {
-        clearTimeout(immersionTimer);
         immersionPhase = 'full';
         renderHud();
         const cfg = getImmersionTimings(immersionSeconds);
@@ -1373,10 +1530,10 @@
         immersionTimer = setTimeout(() => {
           if (!immersionPlaying) return;
           if (sit && sit.sentences) cursor = (cursor + 1) % sit.sentences.length;
+          isMaskRevealed = false;
           startImmersionStep();
         }, cfg.pacingReflex);
       } else {
-        clearTimeout(immersionTimer);
         const sit = activeSituation();
         if (sit && sit.sentences) cursor = (cursor + 1) % sit.sentences.length;
         startImmersionStep();
@@ -1387,6 +1544,8 @@
   }
 
   function handleR1DoubleTap() {
+    isMaskRevealed = false;
+    clearTimeout(immersionTimer);
     if (immersionMode !== 'manual' && immersionPlaying) {
       clearTimeout(immersionTimer);
       const sit = activeSituation();
@@ -1427,11 +1586,17 @@
 
   async function callModel(promptText) {
     const keys = (settings.keys && settings.keys.length) ? settings.keys : (settings.apiKey ? [settings.apiKey] : []);
-    if (!keys.length) throw new Error("API 키를 먼저 등록해 주세요.");
+    if (!keys.length) throw new Error("API 키를 먼저 등록해 주세요. (우측 상단 '설정 · API' 메뉴)");
     let lastErr = null;
+    const legacyModels = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash-exp", "gemini-2.0-flash-thinking-exp-01-21"];
+    let model = (settings.model && typeof settings.model === "string") ? settings.model.trim() : "";
+    if (!model || legacyModels.includes(model)) {
+      model = "gemini-3.5-flash-lite";
+      settings.model = model;
+      persistSettings();
+    }
     for (let attempt = 0; attempt < Math.min(keys.length, 3); attempt++) {
       const currentKey = getNextApiKey();
-      const model = settings.model || "gemini-3.5-flash-lite";
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(currentKey)}`;
       try {
         const res = await fetch(url, {
@@ -1456,35 +1621,83 @@
         lastErr = err;
       }
     }
-    throw lastErr || new Error("요청 실패");
+    throw lastErr || new Error("요청 실패: API 키 또는 네트워크를 확인해 주세요.");
+  }
+
+  function getSmallTalkContext() {
+    const now = new Date();
+    const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+    const dayName = days[now.getDay()];
+    const isWeekend = (now.getDay() === 0 || now.getDay() === 6);
+    const hours = now.getHours();
+    let timeSlot = '오전';
+    if (hours >= 12 && hours < 18) timeSlot = '오후';
+    else if (hours >= 18 && hours < 22) timeSlot = '저녁';
+    else if (hours >= 22 || hours < 6) timeSlot = '밤/야간';
+
+    const month = now.getMonth() + 1;
+    const date = now.getDate();
+    let seasonWeather = '환절기 (따뜻한 옷차림/감기 조심)';
+    if (month >= 3 && month <= 5) seasonWeather = '봄 (따스한 날씨/꽃샘추위)';
+    else if (month >= 6 && month <= 8) seasonWeather = '여름 (더위/휴가/에어컨)';
+    else if (month >= 9 && month <= 11) seasonWeather = '가을/초겨울 (쌀쌀한 날씨/환절기/일교차)';
+    else seasonWeather = '겨울 (추운 날씨/외투/따뜻한 음료)';
+
+    return {
+      dateStr: `${now.getFullYear()}년 ${month}월 ${date}일`,
+      dayName,
+      isWeekend: isWeekend ? '주말 (휴식/취미/여유)' : '평일 (출퇴근/일상/업무)',
+      timeSlot: `${timeSlot} (${hours}시경)`,
+      seasonWeather
+    };
   }
 
   async function generate(append) {
     const t = activeTopic();
     const sit = activeSituation();
-    if (!t || !sit || busy) return;
+    if (!t || !sit) {
+      alert("문장을 추가할 상황을 먼저 선택해 주세요.");
+      return;
+    }
+    if (busy) return;
     const keys = (settings.keys && settings.keys.length) ? settings.keys : (settings.apiKey ? [settings.apiKey] : []);
     if (!keys.length) { needKey(); return; }
-    busy = true; setButtons();
+    busy = true;
+    setButtons();
     const count = 5;
     setStatus(`'${t.name} > ${sit.title}' 실전 스몰톡 문장 생성 중… (Gemini 호출)`);
     try {
+      const ctx = getSmallTalkContext();
       const existing = (sit.sentences || []).map(s => `"${s.en}"`).slice(-10);
-      const prompt = `너는 한국인 학습자를 위한 최고의 미국 원어민 실전 스몰톡(Small Talk) 코치다.
+      const prompt = `너는 영어 왕초보 한국인 학습자를 위한 다정하고 명쾌한 원어민 실전 스몰톡(Small Talk) 코치다.
 대주제: "${t.name}"
 세부상황: "${sit.title}"
 학습 난이도: ${sit.level}
 ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")}` : ""}
 
-외국인과 마주쳤을 때 당황하거나 얼어붙지 않고 1초 만에 반사적으로 튀어나오는 실전 스몰톡 티키타카(Trigger-Reflex) 문장 ${count}개를 만들어라.
-상황("${sit.title}")에 딱 들어맞는 실제 일상이나 직장에서 매일 쓰이는 짧고 자연스러운 구어체 대화로 작성하라.
+[현재 현실 컨텍스트]
+- 오늘 일시: ${ctx.dateStr} (${ctx.dayName}, ${ctx.isWeekend})
+- 현재 시간대: ${ctx.timeSlot}
+- 계절/날씨 배경: ${ctx.seasonWeather}
+※ 지침: 위의 오늘 요일, 시간대(오전/오후/저녁/주말), 날씨/계절에 어울리는 자연스러운 일상 안부와 현실적인 스몰톡 티키타카를 대화에 적극 녹여낼 것!
+
+[핵심 생성 규칙 - 100% 필수 준수]
+1. [쉬운 단어 & 간단한 문장]:
+   - 중학교 기초 수준의 자주 쓰이는 일상 필수 단어 위주로 작성하라.
+   - 문장은 4~7단어 내외로 짧고 간결하며, 입에 착 붙는 자연스러운 구어체여야 한다. 어려운 문어체나 현학적인 어휘는 절대 금지!
+2. [스몰톡 티키타카]:
+   - 외국인이 먼저 건네는 쉽고 친근한 인사/질문(trigger)과 내가 1초 만에 반사적으로 받아치는 쉬운 답변(en) ${count}개 세트를 만들어라.
+3. [다른 표현은 딱 1개만!]:
+   - 학습자의 암기 부담을 덜기 위해 'similar' 배열에는 같은 상황에서 쓸 수 있는 가장 유용하고 쉬운 대체 표현 딱 1개만 포함하라.
+4. [초보자용 문법·숙어 해설 (tip)]:
+   - 단순 조언이 아닌, 초보자가 바로 이해할 수 있는 핵심 문법 포인트, 자주 쓰이는 숙어(Idiom), 또는 만능 문장 패턴(예: "be going to ~할 예정이다 패턴", "How's it going? 일상 안부 숙어")을 친절하게 1~2줄로 명쾌하게 설명하라.
 
 각 항목마다 반드시 아래 필드를 포함해 JSON 배열로 반환하라:
-- trigger: 외국인이 먼저 건네는 자연스러운 일상 질문이나 한마디 (영어)
-- en: 내가 1초 만에 반사적으로 맞받아치는 가장 자연스러운 대답 (영어)
-- ko: 내 대답의 자연스러운 한국어 뉘앙스/뜻
-- similar: 같은 상황에서 다르게 대답할 수 있는 원어민 유사 표현 2개 [{"en":"...","ko":"..."}]
-- tip: 발음 포인트, 어휘 뉘앙스 또는 문화적 스몰톡 팁 (1줄 요약)
+- trigger: 외국인이 먼저 건네는 쉽고 자연스러운 일상 스몰톡 한마디 (영어, 쉬운 단어)
+- en: 내가 1초 만에 맞받아치는 가장 쉽고 자연스러운 짧은 대답 (영어, 4~7단어 내외)
+- ko: 내 대답의 친근한 한국어 뜻/뉘앙스
+- similar: 같은 상황에서 쓸 수 있는 쉬운 대체 표현 딱 1개 [{"en":"...","ko":"..."}]
+- tip: 초보자를 위한 핵심 문법, 숙어, 패턴 해설 (친절한 1~2줄 설명)
 
 결과는 오직 JSON 배열만 출력하라.`;
       let items = await callModel(prompt);
@@ -1493,8 +1706,8 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
         trigger: String(x.trigger || "").trim(),
         en: String(x.en || "").trim(),
         ko: String(x.ko || "").trim(),
-        tip: String(x.tip || x.grammar || x.idiom || "").trim(),
-        similar: normSim(x.similar)
+        tip: String(x.tip || x.grammar || x.idiom || x.explanation || "").trim(),
+        similar: normSim(x.similar).slice(0, 1)
       })).filter(x => x.en);
       if (!clean.length) throw new Error("문장을 생성하지 못했습니다.");
       if (!append) sit.sentences = [];
@@ -1503,9 +1716,12 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
       save(); refreshAll();
       setStatus(`생성 완료: ${clean.length}개 추가됨. (총 ${sit.sentences.length}개 문장)`);
     } catch (e) {
+      console.error("[generate error]", e);
       setStatus("오류: " + e.message);
+      alert("문장 생성 중 오류가 발생했습니다:\n" + e.message + "\n\n(상단 '설정 · API'에서 Gemini API 키 및 네트워크를 확인해 주세요.)");
     } finally {
-      busy = false; setButtons();
+      busy = false;
+      setButtons();
     }
   }
 
@@ -1515,7 +1731,11 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
     const hasSit = !!sit;
     const hasSents = hasSit && Array.isArray(sit.sentences) && sit.sentences.length > 0;
 
-    $("btnGen").disabled = busy || !hasSit;
+    if ($("btnGen")) {
+      $("btnGen").disabled = busy || !hasSit;
+      $("btnGen").innerHTML = busy ? "⏳ 문장 생성 중…" : "➕ 문장 추가";
+      $("btnGen").style.opacity = (busy || !hasSit) ? "0.6" : "1";
+    }
     $("btnClear").disabled = !hasSents;
     if ($("btnImmersionPlay")) $("btnImmersionPlay").disabled = !hasSents;
   }
@@ -1583,8 +1803,21 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
     $("newTopic").focus();
   };
 
-  $("btnGen").onclick = () => generate(true);
+  if ($("btnGen")) $("btnGen").onclick = () => generate(true);
   $("btnClear").onclick = clearTopicSentences;
+
+  const selMask = $("selMaskLevel");
+  if (selMask) {
+    selMask.value = maskLevel;
+    selMask.onchange = () => {
+      maskLevel = selMask.value;
+      localStorage.setItem("g2_mask_level", maskLevel);
+      isMaskRevealed = false;
+      renderHud();
+      renderSentencesHighlight();
+      pushSentenceToGlasses();
+    };
+  }
 
   $("btnR1Single").onclick = handleR1SingleTap;
   $("btnR1Double").onclick = handleR1DoubleTap;
@@ -1653,7 +1886,12 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
   $("btnSettings").onclick = () => openSettings(true);
   $("btnCloseSettings").onclick = () => openSettings(false);
   $("btnSaveSettings").onclick = () => {
-    settings.model = $("model").value.trim() || "gemini-3.5-flash-lite";
+    const legacyModels = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash-exp", "gemini-2.0-flash-thinking-exp-01-21"];
+    let inputModel = $("model").value.trim();
+    if (!inputModel || legacyModels.includes(inputModel)) {
+      inputModel = "gemini-3.5-flash-lite";
+    }
+    settings.model = inputModel;
     persistSettings();
     openSettings(false);
   };

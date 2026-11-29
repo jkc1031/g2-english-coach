@@ -2,8 +2,8 @@
   "edition": "202601",
   "package_id": "com.personal.g2englishcoach",
   "name": "G2 English Coach",
-  "version": "1.0.78",
-  "description": "Even G2 스마트안경 전용 실전 스몰톡 코치: 4대 몰입 모드(핑퐁/자이가르닉/팝업/청크) 개별 독립 속도 제어 & 실시간 동기화 (v1.0.78)",
+  "version": "1.0.87",
+  "description": "Even G2 스마트안경 전용 실전 스몰톡 코치: 문장 가리기 앞에서부터 % 순차 노출 알고리즘 개편 (v1.0.87)",
   "entrypoint": "index.html",
   "min_sdk_version": "0.1.0",
   "permissions": [
