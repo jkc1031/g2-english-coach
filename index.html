@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.74</title>
+<title>G2 English Coach v1.0.75</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -118,7 +118,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.74</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.75</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -181,9 +181,7 @@
         <div id="sentTitle" style="font-size:14px;font-weight:600;color:var(--acc);margin-top:4px">상황을 선택하세요</div>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
-        <button id="btnPrevSent" class="ghost" disabled style="padding:6px 12px;font-size:12px;border-radius:6px;cursor:pointer" title="이전 문장 (R1 링 2번 터치 / ←)">◀ 이전</button>
-        <button id="btnNextSent" class="primary" disabled style="padding:6px 14px;font-size:12px;border-radius:6px;cursor:pointer" title="다음 문장 (R1 링 1번 터치 / →)">다음 ▶</button>
-        <button id="btnGen" class="ghost" disabled style="padding:6px 12px;font-size:12px;border-radius:6px;cursor:pointer">➕ 문장 추가</button>
+        <button id="btnGen" class="primary" disabled style="padding:6px 14px;font-size:12px;border-radius:6px;cursor:pointer">➕ 문장 추가</button>
         <button id="btnClear" class="danger" disabled style="padding:6px 10px;font-size:12px;border-radius:6px;cursor:pointer">🗑️ 전체 비우기</button>
       </div>
     </div>
@@ -783,7 +781,7 @@
     scrollToActiveCard();
   }
 
-  // ---------- R1 링 제스처 핸들러 (v1.0.74: 다음/이전 탐색 전용) ----------
+  // ---------- R1 링 제스처 핸들러 (v1.0.75: 다음/이전 탐색 전용) ----------
   function handleR1SingleTap() {
     nextSentence(1);
   }
@@ -912,9 +910,6 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
 
     $("btnGen").disabled = busy || !hasSit;
     $("btnClear").disabled = !hasSents;
-
-    if ($("btnPrevSent")) $("btnPrevSent").disabled = !hasSents;
-    if ($("btnNextSent")) $("btnNextSent").disabled = !hasSents;
   }
 
   // ---------- 설정 팝업 ----------
@@ -980,8 +975,6 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
     $("newTopic").focus();
   };
 
-  if ($("btnPrevSent")) $("btnPrevSent").onclick = () => nextSentence(-1);
-  if ($("btnNextSent")) $("btnNextSent").onclick = () => nextSentence(1);
   $("btnGen").onclick = () => generate(true);
   $("btnClear").onclick = clearTopicSentences;
 
