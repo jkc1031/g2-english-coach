@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.52</title>
+<title>G2 English Coach v1.0.54</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -80,11 +80,23 @@
   button.xbtn:hover { color:var(--warn); }
   .hint { color:var(--sub); font-size:12px; margin:0 0 12px; }
   kbd { background:#1d2431; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:11px; }
+
+  /* 발음·문장 즉각 교정 (Step 2) */
+  .diff-box { background:#0f131b; border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:8px; font-size:14px; line-height:1.6; }
+  .diff-ok { color:#34d399; font-weight:600; }
+  .diff-near { color:#fbbf24; font-weight:600; text-decoration:underline dotted; cursor:help; }
+  .diff-err { color:#f87171; font-weight:700; background:rgba(248,113,113,0.15); border-radius:4px; padding:1px 5px; }
+  .diff-miss { color:#f43f5e; font-weight:700; background:rgba(244,63,94,0.15); border-radius:4px; padding:1px 5px; }
+  .diff-extra { color:#94a3b8; font-style:italic; font-size:12px; margin-left:3px; }
+  .diff-badge { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; margin-left:6px; }
+  .diff-badge.high { background:#065f46; color:#34d399; }
+  .diff-badge.mid { background:#78350f; color:#fbbf24; }
+  .diff-badge.low { background:#881337; color:#f87171; }
 </style>
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.52</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.54</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -134,7 +146,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.52</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.53</span></h2>
       </div>
       <div class="glass-wrap">
         <div class="glass-scale" id="glassScale">
@@ -146,14 +158,41 @@
       </div>
     </div>
 
-    <!-- 스피킹 모드 (1단계: 이븐 mic → 인식 글자 확인) -->
+    <!-- 출근길 인출 훈련 (1단계) -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0">스피킹 모드 (1단계 테스트)</h2>
-        <button id="btnSpeak" class="primary">🎤 스피킹 시작</button>
+        <h2 style="margin:0">출근길 인출 훈련 (1단계)</h2>
+        <div class="row">
+          <button id="btnMakeDrill" class="primary" disabled>오늘의 20문장 세트 만들기</button>
+          <button id="btnDrill" disabled>🧩 인출 훈련 OFF</button>
+        </div>
       </div>
-      <div class="legend" style="margin-top:8px">이븐 안경 마이크로 영어를 말하면, 인식된 글자를 여기 보여 줍니다. 아직 안경 화면은 바뀌지 않습니다. API 키 등록이 필요합니다.</div>
-      <div id="speakLog" style="white-space:pre-wrap;min-height:48px;margin-top:8px;font-size:15px"></div>
+      <div class="legend" id="drillInfo" style="margin-top:8px"></div>
+      <div class="legend">R 한 번: 한국어 → 힌트 → 정답·유사 → 다음 문장 · R 두 번: 이전 문장. 세트 만들 때만 API를 1회 호출하고, 힌트는 기기에서 만듭니다.</div>
+    </div>
+
+    <!-- 실시간 발음·문장 즉각 교정 (2단계) -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <h2 style="margin:0">🎤 실시간 발음·문장 즉각 교정 (2단계)</h2>
+          <span id="diffAccuracy" class="diff-badge" style="display:none">0%</span>
+        </div>
+        <div class="row">
+          <button id="btnSpeak" class="primary">🎤 스피킹 시작</button>
+        </div>
+      </div>
+      <div class="legend" style="margin-top:8px">
+        현재 목표 문장을 소리 내어 말해 보세요. 단어 단위로 비교하여 누락되거나 틀린 단어를 <b>[단어]</b>로 표시하고 G2 안경과 화면에 즉각 교정해 드립니다. (이븐 안경 마이크 &amp; PC/모바일 브라우저 마이크 자동 지원)
+      </div>
+      <div id="targetSentenceBox" class="legend" style="margin-top:8px;color:var(--txt);font-weight:600;font-size:13px">
+        목표 문장: <span id="targetEnText" style="color:var(--acc)">(문장을 선택하세요)</span>
+      </div>
+      <div id="diffResultBox" class="diff-box" style="display:none">
+        <div style="font-size:12px;color:var(--sub);margin-bottom:4px">단어 단위 교정 결과:</div>
+        <div id="diffHtml"></div>
+      </div>
+      <div id="speakLog" style="white-space:pre-wrap;min-height:36px;margin-top:8px;font-size:14px;color:var(--sub)"></div>
     </div>
 
     <!-- PC 테스트 조작 (G2 제스처 대신) -->
@@ -238,6 +277,7 @@
   let state = JSON.parse(localStorage.getItem(STORE_KEY) || '{"topics":[],"activeId":null}');
   let settings = JSON.parse(localStorage.getItem(SET_KEY) || '{}');
   settings = {
+    ...settings,
     keys: Array.isArray(settings.keys) ? settings.keys.filter(Boolean) : (settings.apiKey ? [settings.apiKey] : []),
     model: settings.model || "gemini-3.5-flash-lite",
     showExtra: !!settings.showExtra
@@ -377,9 +417,224 @@
     return [st, en - st];
   }
 
+  
+  // ---------- 실시간 발음·문장 즉각 교정 엔진 (Step 2) ----------
+  let lastDiffResult = null;
+  let lastDiffTime = 0;
+
+  function getCurrentTargetSentence() {
+    if (drillOn()) {
+      const set = drillSet();
+      if (!set || !set.items || !set.items[drillIdx]) return "";
+      return set.items[drillIdx].en || "";
+    }
+    const t = activeTopic();
+    if (!t || !t.sentences || !t.sentences[cursor]) return "";
+    return t.sentences[cursor].en || "";
+  }
+
+  function getCurrentTargetKo() {
+    if (drillOn()) {
+      const set = drillSet();
+      if (!set || !set.items || !set.items[drillIdx]) return "";
+      return set.items[drillIdx].ko || "";
+    }
+    const t = activeTopic();
+    if (!t || !t.sentences || !t.sentences[cursor]) return "";
+    return t.sentences[cursor].ko || "";
+  }
+
+  function updateTargetSentenceDisplay() {
+    const el = $("targetEnText");
+    if (!el) return;
+    const en = getCurrentTargetSentence();
+    const ko = getCurrentTargetKo();
+    if (en) {
+      el.textContent = en + (ko ? ` (${ko})` : "");
+    } else {
+      el.textContent = "(학습할 문장을 선택하거나 생성하세요)";
+    }
+  }
+
+  function cleanWord(w) {
+    return String(w || "").replace(/[^a-zA-Z0-9']/g, "").toLowerCase();
+  }
+
+  function wordLevenshtein(w1, w2) {
+    const c1 = cleanWord(w1), c2 = cleanWord(w2);
+    if (c1 === c2) return 0;
+    const dp = Array.from({ length: c1.length + 1 }, () => new Array(c2.length + 1).fill(0));
+    for (let i = 0; i <= c1.length; i++) dp[i][0] = i;
+    for (let j = 0; j <= c2.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= c1.length; i++) {
+      for (let j = 1; j <= c2.length; j++) {
+        const cost = c1[i - 1] === c2[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      }
+    }
+    return dp[c1.length][c2.length];
+  }
+
+  function diffWords(target, spoken) {
+    const tWords = String(target || "").trim().split(/\s+/).filter(Boolean);
+    const sWords = String(spoken || "").trim().split(/\s+/).filter(Boolean);
+    const n = tWords.length, m = sWords.length;
+    if (n === 0) return { accuracy: 0, target: "", spoken: "", hudDiff: "", htmlText: "", ops: [] };
+
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    const back = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(null));
+
+    for (let i = 1; i <= n; i++) {
+      dp[i][0] = dp[i - 1][0] - 1;
+      back[i][0] = [i - 1, 0, 'del'];
+    }
+    for (let j = 1; j <= m; j++) {
+      dp[0][j] = dp[0][j - 1] - 1;
+      back[0][j] = [0, j - 1, 'ins'];
+    }
+
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        const tw = tWords[i - 1], sw = sWords[j - 1];
+        const cTw = cleanWord(tw), cSw = cleanWord(sw);
+        let matchScore = -1;
+        if (cTw === cSw) {
+          matchScore = 2;
+        } else {
+          const lev = wordLevenshtein(tw, sw);
+          const maxLen = Math.max(cTw.length, cSw.length);
+          if (maxLen >= 3 && lev <= 1) matchScore = 1;
+        }
+
+        const sMatch = dp[i - 1][j - 1] + matchScore;
+        const sDel   = dp[i - 1][j] - 1;
+        const sIns   = dp[i][j - 1] - 1;
+
+        const best = Math.max(sMatch, sDel, sIns);
+        dp[i][j] = best;
+        if (best === sMatch) {
+          const op = cTw === cSw ? 'match' : (matchScore > 0 ? 'near' : 'sub');
+          back[i][j] = [i - 1, j - 1, op];
+        } else if (best === sDel) {
+          back[i][j] = [i - 1, j, 'del'];
+        } else {
+          back[i][j] = [i, j - 1, 'ins'];
+        }
+      }
+    }
+
+    let i = n, j = m;
+    const ops = [];
+    while (i > 0 || j > 0) {
+      const [pi, pj, op] = back[i][j];
+      if (op === 'match' || op === 'near' || op === 'sub') {
+        ops.push({ op, tw: tWords[i - 1], sw: sWords[j - 1] });
+      } else if (op === 'del') {
+        ops.push({ op, tw: tWords[i - 1], sw: null });
+      } else if (op === 'ins') {
+        ops.push({ op, tw: null, sw: sWords[j - 1] });
+      }
+      i = pi; j = pj;
+    }
+    ops.reverse();
+
+    let matchedScore = 0;
+    const hudTokens = [];
+    const htmlTokens = [];
+
+    for (const item of ops) {
+      if (item.op === 'match') {
+        matchedScore += 1;
+        hudTokens.push(item.tw);
+        htmlTokens.push(`<span class="diff-ok">${escapeHtml(item.tw)}</span>`);
+      } else if (item.op === 'near') {
+        matchedScore += 0.8;
+        hudTokens.push(`[${item.tw}]`);
+        htmlTokens.push(`<span class="diff-near" title="인식된 발음: ${escapeHtml(item.sw)}">[${escapeHtml(item.tw)}]</span>`);
+      } else if (item.op === 'sub') {
+        hudTokens.push(`[${item.tw}]`);
+        htmlTokens.push(`<span class="diff-err" title="인식된 발음: ${escapeHtml(item.sw)}">[${escapeHtml(item.tw)}]</span>`);
+      } else if (item.op === 'del') {
+        hudTokens.push(`[${item.tw}]`);
+        htmlTokens.push(`<span class="diff-miss" title="누락된 단어">[${escapeHtml(item.tw)}]</span>`);
+      } else if (item.op === 'ins') {
+        htmlTokens.push(`<span class="diff-extra">(+${escapeHtml(item.sw)})</span>`);
+      }
+    }
+
+    const accuracy = Math.min(100, Math.max(0, Math.round((matchedScore / n) * 100)));
+    return {
+      accuracy,
+      target,
+      spoken,
+      hudDiff: hudTokens.join(" "),
+      htmlText: htmlTokens.join(" "),
+      ops
+    };
+  }
+
+  function formatDiffHud(d) {
+    return [
+      `[교정 · ${d.accuracy}% 일치]`,
+      "정답: " + clip(d.target, 52),
+      "인식: " + clip(d.spoken, 52),
+      "교정: " + clip(d.hudDiff, 56),
+      "(R ×1: 정답 복귀/다음 · 재발화 가능)"
+    ].join("\n");
+  }
+
+  function renderDiffHud() {
+    const hud = $("hud");
+    const d = lastDiffResult;
+    if (!hud || !d) return;
+    hud.classList.remove("no-ko");
+    hud.innerHTML = `
+      <div class="h-top"><span>발음/문장 즉각 교정</span><span>${d.accuracy}% 일치</span></div>
+      <div class="h-scroll">
+        <div style="font-size:12px;color:#2a8a57">목표 문장:</div>
+        <div class="h-line" style="font-size:15px">${escapeHtml(d.target)}</div>
+        <div style="font-size:12px;color:#2a8a57;margin-top:6px">인식된 발화:</div>
+        <div class="h-line" style="font-size:15px;color:#94a3b8">${escapeHtml(d.spoken)}</div>
+        <div style="font-size:12px;color:#2a8a57;margin-top:6px">교정 (단어 비교):</div>
+        <div class="h-line" style="font-size:15px;color:#fbbf24">${escapeHtml(d.hudDiff)}</div>
+      </div>
+      <div class="h-foot">R ×1: 정답 복귀/다음 · 계속 발화하여 재시도 가능</div>`;
+  }
+
+  function handleSpokenResult(spokenText) {
+    if (!spokenText || !spokenText.trim()) return;
+    const target = getCurrentTargetSentence();
+    if (!target) return;
+    const diff = diffWords(target, spokenText.trim());
+    lastDiffResult = diff;
+    lastDiffTime = Date.now();
+    const box = $("diffResultBox");
+    const htmlEl = $("diffHtml");
+    const accEl = $("diffAccuracy");
+    if (box && htmlEl) {
+      box.style.display = "block";
+      htmlEl.innerHTML = diff.htmlText;
+    }
+    if (accEl) {
+      accEl.style.display = "inline-block";
+      accEl.textContent = `${diff.accuracy}% 일치`;
+      accEl.className = "diff-badge " + (diff.accuracy >= 80 ? "high" : (diff.accuracy >= 50 ? "mid" : "low"));
+    }
+    renderHud();
+    if (window.G2 && window.G2.isConnected()) {
+      window.G2.show(formatDiffHud(diff), true);
+    }
+  }
+
   function renderHud() {
     const hud = $("hud");
     queueMicrotask(pushSentenceToGlasses);
+    updateTargetSentenceDisplay();
+    if (lastDiffResult && (Date.now() - lastDiffTime < 30000)) {
+      renderDiffHud();
+      return;
+    }
+    if (drillOn()) { renderDrillHud(); return; }
     const t = activeTopic();
     if (!t) {
       hud.innerHTML = `<div class="h-msg">주제를 웹에서 선택하세요<br><span style="font-size:12px;color:#2a8a57">왼쪽 목록에서 주제를 고르면 공부가 시작됩니다</span></div>`;
@@ -423,7 +678,7 @@
       <div class="h-foot">R ×1 다음 · R ×2 문장 추가 · ← → 이동</div>`;
   }
 
-  function nextSentence(step) {
+  function nextSentence(step) { lastDiffResult = null;
     listenPaused = false;
     const t = activeTopic();
     if (!t || !t.sentences.length) return;
@@ -667,6 +922,97 @@ JSON 배열만 출력: [{"id": 입력 id, "reply": {"en": 내 대답, "ko": 뜻}
     $("btnDialog").classList.toggle("primary", dOn);
   }
 
+
+  // ---------- 출근길 인출 훈련 (1단계: 20문장 세트 1회 생성·캐싱, 힌트/정답 3단계 로컬 처리) ----------
+  const DRILL_KEY = "g2ec_drill_v1";            // { [topicId]: { date, items: [{ko, en, similar}] } }
+  const drillAll = () => JSON.parse(localStorage.getItem(DRILL_KEY) || "{}");
+  let drillIdx = 0, drillStage = 0;             // stage: 0 한국어 문제 · 1 힌트 · 2 정답+유사
+  const drillSet = () => { const t = activeTopic(); return t ? (drillAll()[t.id] || null) : null; };
+  const drillOn = () => settings.drillOn === true && !!(drillSet() && drillSet().items.length);
+
+  // 힌트: 기능어(a, the, you, before 등)는 그대로 두고, 내용어는 첫 글자만 남기고 _ 처리 (API 호출 없음)
+  const HINT_KEEP = new Set(["a","an","the","do","does","did","you","i","he","she","it","we","they","me","my","your","is","are","am","be","was","were","to","of","in","on","at","for","with","before","after","what","when","where","how","can","could","would","will","this","that","any","it's","i'm","don't"]);
+  function makeHint(en) {
+    return String(en).replace(/[A-Za-z']+/g, w => HINT_KEEP.has(w.toLowerCase()) ? w : w[0] + "_".repeat(Math.max(1, w.length - 1)));
+  }
+  function drillView() {
+    const t = activeTopic(), set = drillSet();
+    if (drillIdx >= set.items.length) drillIdx = 0;
+    const it = set.items[drillIdx], n = set.items.length;
+    const head = `${t.name} · 인출 ${drillIdx + 1}/${n}`;
+    if (drillStage === 0) return { head, main: it.ko, sub: "", extra: [], foot: "R ×1 힌트 · R ×2 이전 · ← → 이동" };
+    if (drillStage === 1) return { head, main: it.ko, sub: "힌트: " + makeHint(it.en), extra: [], foot: "R ×1 정답 · R ×2 이전" };
+    const sims = (it.similar || []).slice(0, 2).map((x, i) => `유사${i + 1}: ${x.en}${x.ko ? " (" + x.ko + ")" : ""}`);
+    return { head, main: it.en, sub: "(" + it.ko + ")", extra: sims, foot: "R ×1 다음 문장 · R ×2 이전" };
+  }
+  function drillGlassText() {
+    const v = drillView();
+    return [`[${v.head}]`, v.main, v.sub, ...v.extra, v.foot].filter(Boolean).join("\n");
+  }
+  function renderDrillHud() {
+    const v = drillView();
+    const hud = $("hud");
+    hud.classList.remove("no-ko");
+    hud.innerHTML = `
+      <div class="h-top"><span>${escapeHtml(v.head)}</span></div>
+      <div class="h-scroll"><div class="h-line">${escapeHtml(v.main)}</div>${v.sub ? `<div class="h-ko">${escapeHtml(v.sub)}</div>` : ""}${v.extra.map(x => `<div class="h-sim">${escapeHtml(x)}</div>`).join("")}</div>
+      <div class="h-foot">${escapeHtml(v.foot)}</div>`;
+  }
+  function drillStep() { lastDiffResult = null;                        // R 한 번: 힌트 → 정답 → 다음 문장
+    if (drillStage < 2) drillStage++;
+    else { drillIdx = (drillIdx + 1) % drillSet().items.length; drillStage = 0; }
+    renderHud();
+  }
+  function drillMove(step) { lastDiffResult = null;                    // R 두 번(이전) · ← → (이전/다음)
+    const n = drillSet().items.length;
+    drillIdx = (drillIdx + step + n) % n; drillStage = 0;
+    renderHud();
+  }
+  function paintDrill() {
+    const set = drillSet(), on = !!settings.drillOn;
+    $("btnDrill").textContent = `🧩 인출 훈련 ${on ? "ON" : "OFF"}`;
+    $("btnDrill").classList.toggle("primary", on);
+    $("btnDrill").disabled = !set;
+    $("btnMakeDrill").disabled = busy || !activeTopic();
+    $("drillInfo").textContent = set
+      ? `세트: ${set.items.length}개 · ${set.date} 생성`
+      : "아직 세트가 없습니다. 주제를 고르고 '오늘의 20문장 세트 만들기'를 누르세요.";
+  }
+  async function makeDrillSet() {
+    const t = activeTopic();
+    if (!t || busy) return;
+    if (!hasKey()) { needKey(); return; }
+    busy = true; setButtons(); paintDrill();
+    setStatus("오늘의 20문장 세트를 만드는 중… (API 1회 호출)");
+    try {
+      const prompt = `너는 한국인 학습자를 위한 영어 회화 코치다.
+주제: "${t.name}"
+난이도: ${t.level} (초급=짧고 쉬운 문장, 중급=자연스러운 구어 표현, 고급=복문과 뉘앙스 있는 표현)
+출근길에 한국어 상황을 보고 머릿속으로 영작해 소리 내어 말하는 연습용 문장 20개를 만들어라.
+- ko: 한국어 상황 문장 (화면에 그대로 보여준다)
+- en: 그 상황에 맞는 자연스러운 영어 한 문장 (초급은 10단어 안팎)
+- similar: 같은 뜻의 다른 영어 표현 2개와 각각의 한국어 뜻
+같은 표현을 반복하지 마라.
+결과는 JSON 배열만 출력하라. 각 항목 형식: {"ko": "...", "en": "...", "similar": [{"en": "...", "ko": "..."}, {"en": "...", "ko": "..."}]}`;
+      let items = await callModel(prompt);
+      if (!Array.isArray(items)) items = Array.isArray(items?.items) ? items.items : [];
+      const clean = items
+        .map(x => ({ ko: String(x.ko || "").trim(), en: String(x.en || "").trim(), similar: normSim(x.similar) }))
+        .filter(x => x.ko && x.en)
+        .slice(0, 20);
+      if (!clean.length) throw new Error("문장을 받지 못했습니다. 다시 시도해 주세요.");
+      const all = drillAll();
+      all[t.id] = { date: new Date().toISOString().slice(0, 10), items: clean };
+      localStorage.setItem(DRILL_KEY, JSON.stringify(all));
+      drillIdx = 0; drillStage = 0;
+      setStatus(`세트 저장됨: ${clean.length}개. 🧩 인출 훈련을 켜면 안경 화면에 나옵니다.`);
+    } catch (e) {
+      setStatus("오류: " + e.message);
+    } finally {
+      busy = false; setButtons(); refreshAll();
+    }
+  }
+
   // ---------- 음성 / 번역 (웹) ----------
   async function translateKo(text) {
     if (!text.trim()) return;
@@ -728,8 +1074,13 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
   function pushSentenceToGlasses() {
     if (!window.G2 || !window.G2.isConnected()) return;
+    if (lastDiffResult && (Date.now() - lastDiffTime < 30000)) {
+      window.G2.show(formatDiffHud(lastDiffResult));
+      return;
+    }
     const t = activeTopic();
     if (!t) return;
+    if (drillOn()) { window.G2.show(drillGlassText()); return; }
     if (!t.sentences.length) {
       window.G2.show(`주제 "${t.name}"\nR 두 번: 문장 생성`);
       return;
@@ -795,7 +1146,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
 
   function refreshAll() {
-    renderTopics(); renderSentences(); showCardChange(); paintToggles();
+    renderTopics(); renderSentences(); showCardChange(); paintToggles(); paintDrill();
   }
 
   // ---------- R1 링 시뮬레이션 (PC: R 키) ----------
@@ -806,6 +1157,12 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     clearTimeout(rTimer);
     rTimer = setTimeout(() => {
       const taps = rTaps; rTaps = 0;
+      if (lastDiffResult) {
+        lastDiffResult = null;
+        renderHud();
+        return;
+      }
+      if (drillOn()) { if (taps >= 2) drillMove(-1); else drillStep(); return; }
       if (taps >= 2) {
         const t = activeTopic();
         if (!t) { setStatus("먼저 웹에서 주제를 선택하세요."); return; }
@@ -1081,6 +1438,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   }
   // 화면에 보이는 영어 문장만 순서대로 읽는다: 본문 → 대화(ON일 때) → 유사 문장(유사 보기 ON일 때)
   function speakSentence(s) {
+    if (drillOn()) return;
     if (listenOn) { listenPaused = false; listenEverStarted = true; }
     if (!s || s.prompt) return;
     const lines = [s.en];
@@ -1186,13 +1544,21 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && $("settings").style.display === "block") { openSettings(false); return; }
     if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-    if (e.key === "ArrowRight") { nextSentence(1); return; }
-    if (e.key === "ArrowLeft") { nextSentence(-1); return; }
+    if (e.key === "ArrowRight") { drillOn() ? drillMove(1) : nextSentence(1); return; }
+    if (e.key === "ArrowLeft") { drillOn() ? drillMove(-1) : nextSentence(-1); return; }
     if (e.key.toLowerCase() === "r" && !e.repeat) handleRTap();
   });
 
-  $("btnPrev").onclick = () => nextSentence(-1);
-  $("btnNext").onclick = () => nextSentence(1);
+  $("btnPrev").onclick = () => drillOn() ? drillMove(-1) : nextSentence(-1);
+  $("btnNext").onclick = () => drillOn() ? drillMove(1) : nextSentence(1);
+  $("btnMakeDrill").onclick = makeDrillSet;
+  $("btnDrill").onclick = () => {
+    settings.drillOn = !settings.drillOn; drillStage = 0;
+    persistSettings(); refreshAll();
+    setStatus(settings.drillOn
+      ? (drillSet() ? "인출 훈련 ON · R 한 번: 힌트 → 정답 → 다음 문장" : "인출 훈련 ON · 먼저 세트를 만들어 주세요")
+      : "인출 훈련 OFF · 일반 문장 모드로 돌아갑니다");
+  };
   $("btnPause").onclick = () => {
     if (!listenOn) { setStatus("듣기모드를 먼저 켜 주세요."); return; }
     if (!listenPaused) {
@@ -1213,19 +1579,29 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     $("newTopic").value = "배고픔"; $("newLevel").value = "초급"; addTopic();
   };
 
+  window.CoachApp = {
+    getCurrentTargetSentence,
+    getCurrentTargetKo,
+    handleSpokenResult,
+    clearDiffResult: () => { lastDiffResult = null; renderHud(); }
+  };
+
   renderKeyBadge();
   refreshAll();
 })();
 </script>
 <script type="module">
-// 이븐 G2 SDK 연결: 화면 표시(텍스트 컨테이너)
-// 참고 코드(even_g2_english)의 흐름을 따름: waitForEvenAppBridge → createStartUpPageContainer(1회)
+// 이븐 G2 SDK 연결: 화면 표시(텍스트 컨테이너) 및 마이크 음성 인식 교정
 import * as EvenSDK from "https://esm.sh/@evenrealities/even_hub_sdk";
 
-// ---------- 스피킹 모드 (1단계: 이븐 mic → Gemini Live 인식 글자 확인) ----------
+const $ = id => document.getElementById(id);
+
+// ---------- 실시간 발음·문장 즉각 교정 (2단계) ----------
 const LIVE_MODEL = "models/gemini-3.5-live-translate-preview";
 let speakOn = false, speakReady = false, speakWs = null, speakEventBound = false;
+let browserSpeechRec = null;
 const speakLines = [];   // 최근 확정 문장 (최대 6줄)
+
 function paintSpeak() {
   $("btnSpeak").textContent = "🎤 스피킹 " + (speakOn ? "ON" : "OFF");
   $("btnSpeak").classList.toggle("primary", speakOn);
@@ -1265,57 +1641,118 @@ function openSpeakWs(key) {
     if (typeof raw !== "string") raw = new TextDecoder().decode(raw);
     let msg; try { msg = JSON.parse(raw); } catch (e) { return; }
     if (msg.error) { speakLog("Gemini 오류: " + (msg.error.message || JSON.stringify(msg.error))); return; }
-    if (msg.setupComplete) { speakReady = true; speakRender(""); if (!speakLines.length) speakLog("듣는 중… 영어 문장을 소리 내어 읽으세요."); return; }
+    if (msg.setupComplete) { speakReady = true; speakRender(""); if (!speakLines.length) speakLog("듣는 중… (이븐 안경 마이크) 영어 문장을 소리 내어 읽으세요."); return; }
     const sc = msg.serverContent;
     if (!sc) return;
     const fin = sc.inputTranscription && sc.inputTranscription.text;
     const interim = sc.interimInputTranscription && sc.interimInputTranscription.text;
     if (fin && fin.trim()) {
-      speakLines.push(fin.trim());
+      const clean = fin.trim();
+      speakLines.push(clean);
       if (speakLines.length > 6) speakLines.shift();
       speakRender("");
+      if (window.CoachApp) window.CoachApp.handleSpokenResult(clean);
     } else if (interim && interim.trim()) {
       speakRender(interim.trim());
     }
   };
   ws.onerror = () => speakLog("WebSocket 오류 (키 또는 네트워크 확인)");
-  ws.onclose = () => { speakReady = false; if (speakOn) speakLog("Gemini 연결이 끊겼습니다. 스피킹을 껐다 켜 주세요."); };
+  ws.onclose = () => { speakReady = false; if (speakOn && !browserSpeechRec) speakLog("Gemini 연결이 끊겼습니다. 스피킹을 껐다 켜 주세요."); };
 }
-async function startSpeak() {
-  const key = (settings.keys || [])[0];
-  if (!key) { speakLog("API 키를 먼저 등록하세요 (설정)."); return; }
-  if (!window.EvenSDK) { speakLog("이븐 SDK를 불러오지 못했습니다."); return; }
-  speakOn = true; paintSpeak();
-  speakLog("이븐 mic 연결 중…");
+
+function startBrowserSpeech() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    speakLog("음성 인식을 지원하지 않는 브라우저입니다 (Chrome 권장).");
+    return;
+  }
   try {
-    const b = await connect();                       // 시작 화면 생성 후에만 audioControl 동작
-    openSpeakWs(key);
-    await b.audioControl(true, EvenSDK.AudioInputSource.Glasses);
-    if (!speakEventBound) {
-      b.onEvenHubEvent((ev) => {
-        const pcm = ev && ev.audioEvent && ev.audioEvent.audioPcm;
-        if (!pcm || !speakOn || !speakReady || !speakWs || speakWs.readyState !== WebSocket.OPEN) return;
-        // PCM 16kHz 16bit mono little-endian -> Int16Array -> base64
-        const u8 = pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm);
-        const n = u8.byteLength >> 1;
-        const dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
-        const i16 = new Int16Array(n);
-        for (let i = 0; i < n; i++) i16[i] = dv.getInt16(i * 2, true);
-        speakWs.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: int16ToB64(i16) }] } }));
-      });
-      speakEventBound = true;
-    }
-  } catch (e) {
-    speakLog("이븐 mic 시작 실패: " + (e && e.message ? e.message : e));
-    await stopSpeak();
+    const rec = new SpeechRec();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = "en-US";
+    rec.onstart = () => {
+      speakReady = true;
+      speakLog("듣는 중… (브라우저 마이크) 목표 문장을 영어로 말해 보세요.");
+    };
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const item = e.results[i];
+        const text = item[0].transcript;
+        if (item.isFinal) {
+          const clean = text.trim();
+          speakLines.push(clean);
+          if (speakLines.length > 6) speakLines.shift();
+          speakRender("");
+          if (window.CoachApp) window.CoachApp.handleSpokenResult(clean);
+        } else {
+          interim += text;
+        }
+      }
+      if (interim) speakRender(interim);
+    };
+    rec.onerror = (e) => {
+      if (e.error !== "no-speech") speakLog("마이크 안내: " + (e.error || e.message));
+    };
+    rec.onend = () => {
+      if (speakOn && !speakWs) {
+        try { rec.start(); } catch (err) {}
+      }
+    };
+    browserSpeechRec = rec;
+    rec.start();
+  } catch (err) {
+    speakLog("브라우저 마이크 시작 오류: " + (err.message || err));
   }
 }
+
+async function startSpeak() {
+  const settings = JSON.parse(localStorage.getItem("g2coach.settings") || "{}");
+  const key = ((settings.keys && settings.keys.length) ? settings.keys[0] : settings.apiKey) || "";
+  speakOn = true; paintSpeak();
+  if (window.CoachApp) window.CoachApp.clearDiffResult();
+
+  // 1. Even G2 안경 브릿지 연결되어 있고 키가 있는 경우 -> 이븐 마이크
+  if (bridge && typeof bridge.audioControl === "function" && key) {
+    speakLog("이븐 안경 mic 연결 중…");
+    try {
+      openSpeakWs(key);
+      await bridge.audioControl(true, EvenSDK.AudioInputSource.Glasses);
+      if (!speakEventBound) {
+        bridge.onEvenHubEvent((ev) => {
+          const pcm = ev && ev.audioEvent && ev.audioEvent.audioPcm;
+          if (!pcm || !speakOn || !speakReady || !speakWs || speakWs.readyState !== WebSocket.OPEN) return;
+          const u8 = pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm);
+          const n = u8.byteLength >> 1;
+          const dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
+          const i16 = new Int16Array(n);
+          for (let i = 0; i < n; i++) i16[i] = dv.getInt16(i * 2, true);
+          speakWs.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: int16ToB64(i16) }] } }));
+        });
+        speakEventBound = true;
+      }
+      return;
+    } catch (e) {
+      console.warn("이븐 마이크 실패, 브라우저 마이크로 자동 전환:", e);
+    }
+  }
+
+  // 2. 브라우저 마이크 fallback (PC 테스트 또는 키 미등록 시)
+  startBrowserSpeech();
+}
+
 async function stopSpeak() {
   speakOn = false; paintSpeak();
   closeSpeakWs();
+  if (browserSpeechRec) {
+    try { browserSpeechRec.stop(); } catch (e) {}
+    browserSpeechRec = null;
+  }
   try { if (bridge) await bridge.audioControl(false, EvenSDK.AudioInputSource.Glasses); } catch (e) {}
   speakLog(speakLines.length ? $("speakLog").textContent : "스피킹 꺼짐");
 }
+
 $("btnSpeak").onclick = () => (speakOn ? stopSpeak() : startSpeak());
 paintSpeak();
 
@@ -1333,7 +1770,7 @@ function makePayload(content) {
 
 async function connect() {
   if (!bridge) bridge = await EvenSDK.waitForEvenAppBridge();
-  if (!startupTried) {            // 시작 페이지는 세션당 1회만 생성 가능
+  if (!startupTried) {
     startupTried = true;
     try { await bridge.createStartUpPageContainer(makePayload("G2 English Coach 준비 중")); }
     catch (e) { console.warn("createStartUpPageContainer 실패:", e); }
@@ -1341,7 +1778,6 @@ async function connect() {
   return bridge;
 }
 
-// 전송은 150ms 간격으로 묶고, 마지막 값만 보냅니다 (BLE 과부하 방지, 참고 코드와 동일)
 let pendingText = null, sending = false, lastSentAt = 0;
 function show(text, force = false) {
   if (!bridge) return;
@@ -1374,7 +1810,6 @@ async function sendText(text) {
   } catch (e) { console.warn("G2 화면 전송 실패:", e); }
 }
 
-// 페이지가 열리면 자동 연결 (참고 코드와 동일: QR로 열면 바로 안경 화면 준비)
 (async () => {
   try {
     await connect();

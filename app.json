@@ -2,9 +2,11 @@
   "edition": "202601",
   "package_id": "com.personal.g2englishcoach",
   "name": "G2 English Coach",
-  "version": "1.0.52",
+  "version": "1.0.54",
   "description": "Personal English speaking coach HUD for Even G2",
   "entrypoint": "index.html",
   "min_sdk_version": "0.1.0",
-  "permissions": ["g2-microphone"]
+  "permissions": [
+    "g2-microphone"
+  ]
 }
