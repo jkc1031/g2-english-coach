@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.54</title>
+<title>G2 English Coach v1.0.55</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -96,7 +96,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.54</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.55</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -1593,6 +1593,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
 <script type="module">
 // 이븐 G2 SDK 연결: 화면 표시(텍스트 컨테이너) 및 마이크 음성 인식 교정
 import * as EvenSDK from "https://esm.sh/@evenrealities/even_hub_sdk";
+window.EvenSDK = EvenSDK;
 
 const $ = id => document.getElementById(id);
 
@@ -1628,20 +1629,34 @@ function openSpeakWs(key) {
   const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key);
   const ws = new WebSocket(url);
   speakWs = ws;
-  ws.onopen = () => ws.send(JSON.stringify({
-    setup: {
-      model: LIVE_MODEL,
-      generationConfig: { responseModalities: ["TEXT"], temperature: 0.1 },
-      systemInstruction: { parts: [{ text: "Do not answer or comment. Output nothing." }] },
-      inputAudioTranscription: {}
-    }
-  }));
+  ws.onopen = () => {
+    speakLog("⏳ [3/3] Gemini 음성 인식 세션 설정 중…");
+    ws.send(JSON.stringify({
+      setup: {
+        model: LIVE_MODEL,
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          temperature: 0.1
+        },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {}
+      }
+    }));
+  };
   ws.onmessage = (event) => {
     let raw = event.data;
     if (typeof raw !== "string") raw = new TextDecoder().decode(raw);
     let msg; try { msg = JSON.parse(raw); } catch (e) { return; }
-    if (msg.error) { speakLog("Gemini 오류: " + (msg.error.message || JSON.stringify(msg.error))); return; }
-    if (msg.setupComplete) { speakReady = true; speakRender(""); if (!speakLines.length) speakLog("듣는 중… (이븐 안경 마이크) 영어 문장을 소리 내어 읽으세요."); return; }
+    if (msg.error) {
+      speakLog("❌ Gemini API 오류: " + (msg.error.message || JSON.stringify(msg.error)));
+      return;
+    }
+    if (msg.setupComplete !== undefined) {
+      speakReady = true;
+      speakRender("");
+      speakLog("🎙️ [준비 완료] 이븐 안경 마이크 활성화됨!\n목표 문장을 소리 내어 말해 보세요.");
+      return;
+    }
     const sc = msg.serverContent;
     if (!sc) return;
     const fin = sc.inputTranscription && sc.inputTranscription.text;
@@ -1656,14 +1671,17 @@ function openSpeakWs(key) {
       speakRender(interim.trim());
     }
   };
-  ws.onerror = () => speakLog("WebSocket 오류 (키 또는 네트워크 확인)");
-  ws.onclose = () => { speakReady = false; if (speakOn && !browserSpeechRec) speakLog("Gemini 연결이 끊겼습니다. 스피킹을 껐다 켜 주세요."); };
+  ws.onerror = () => speakLog("❌ WebSocket 연결 오류 (API 키 또는 네트워크 상태를 확인하세요)");
+  ws.onclose = (ev) => {
+    speakReady = false;
+    if (speakOn) speakLog("⚠️ Gemini 연결 종료 (code: " + ev.code + "). 스피킹 버튼을 다시 눌러주세요.");
+  };
 }
 
 function startBrowserSpeech() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
-    speakLog("음성 인식을 지원하지 않는 브라우저입니다 (Chrome 권장).");
+    speakLog("⚠️ 이 브라우저는 음성 인식을 지원하지 않습니다. 이븐 G2 앱(스마트폰)에서 열어주세요.");
     return;
   }
   try {
@@ -1673,7 +1691,7 @@ function startBrowserSpeech() {
     rec.lang = "en-US";
     rec.onstart = () => {
       speakReady = true;
-      speakLog("듣는 중… (브라우저 마이크) 목표 문장을 영어로 말해 보세요.");
+      speakLog("🎙️ [준비 완료] 브라우저 마이크 작동 중!\n목표 문장을 소리 내어 말해 보세요.");
     };
     rec.onresult = (e) => {
       let interim = "";
@@ -1710,17 +1728,33 @@ function startBrowserSpeech() {
 async function startSpeak() {
   const settings = JSON.parse(localStorage.getItem("g2coach.settings") || "{}");
   const key = ((settings.keys && settings.keys.length) ? settings.keys[0] : settings.apiKey) || "";
-  speakOn = true; paintSpeak();
+
+  if (!key) {
+    speakLog("⚠️ Google Gemini API 키가 등록되지 않았습니다.\n우측 상단 [⚙ 설정 · API] 버튼을 눌러 API 키를 먼저 등록해 주세요!");
+    speakOn = false;
+    paintSpeak();
+    return;
+  }
+
+  speakOn = true;
+  paintSpeak();
   if (window.CoachApp) window.CoachApp.clearDiffResult();
 
-  // 1. Even G2 안경 브릿지 연결되어 있고 키가 있는 경우 -> 이븐 마이크
-  if (bridge && typeof bridge.audioControl === "function" && key) {
-    speakLog("이븐 안경 mic 연결 중…");
+  speakLog("⏳ [1/3] 이븐 G2 안경 연결 확인 중…");
+  let b = null;
+  try {
+    b = await connect();
+  } catch (e) {
+    console.warn("이븐 connect() 예외:", e);
+  }
+
+  if (b && typeof b.audioControl === "function") {
+    speakLog("⏳ [2/3] 이븐 안경 마이크 구동 및 Gemini 연결 중…");
     try {
       openSpeakWs(key);
-      await bridge.audioControl(true, EvenSDK.AudioInputSource.Glasses);
+      await b.audioControl(true, EvenSDK.AudioInputSource.Glasses);
       if (!speakEventBound) {
-        bridge.onEvenHubEvent((ev) => {
+        b.onEvenHubEvent((ev) => {
           const pcm = ev && ev.audioEvent && ev.audioEvent.audioPcm;
           if (!pcm || !speakOn || !speakReady || !speakWs || speakWs.readyState !== WebSocket.OPEN) return;
           const u8 = pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm);
@@ -1734,22 +1768,31 @@ async function startSpeak() {
       }
       return;
     } catch (e) {
-      console.warn("이븐 마이크 실패, 브라우저 마이크로 자동 전환:", e);
+      console.error("이븐 안경 마이크 구동 실패:", e);
+      speakLog("❌ 이븐 안경 마이크 오류: " + (e && e.message ? e.message : e) + "\n브라우저 마이크로 자동 전환합니다.");
     }
+  } else {
+    speakLog("⚠️ 이븐 안경 브릿지가 감지되지 않아 브라우저 마이크로 전환합니다.");
   }
 
-  // 2. 브라우저 마이크 fallback (PC 테스트 또는 키 미등록 시)
   startBrowserSpeech();
 }
 
 async function stopSpeak() {
-  speakOn = false; paintSpeak();
+  speakOn = false;
+  paintSpeak();
   closeSpeakWs();
   if (browserSpeechRec) {
     try { browserSpeechRec.stop(); } catch (e) {}
     browserSpeechRec = null;
   }
-  try { if (bridge) await bridge.audioControl(false, EvenSDK.AudioInputSource.Glasses); } catch (e) {}
+  try {
+    if (bridge && typeof bridge.audioControl === "function") {
+      await bridge.audioControl(false);
+    }
+  } catch (e) {
+    console.warn("audioControl(false) 실패:", e);
+  }
   speakLog(speakLines.length ? $("speakLog").textContent : "스피킹 꺼짐");
 }
 
@@ -1769,11 +1812,16 @@ function makePayload(content) {
 }
 
 async function connect() {
-  if (!bridge) bridge = await EvenSDK.waitForEvenAppBridge();
-  if (!startupTried) {
+  if (!bridge) {
+    bridge = await EvenSDK.waitForEvenAppBridge();
+  }
+  if (!startupTried && bridge) {
     startupTried = true;
-    try { await bridge.createStartUpPageContainer(makePayload("G2 English Coach 준비 중")); }
-    catch (e) { console.warn("createStartUpPageContainer 실패:", e); }
+    try {
+      await bridge.createStartUpPageContainer(makePayload("G2 English Coach 준비 중"));
+    } catch (e) {
+      console.warn("createStartUpPageContainer 실패:", e);
+    }
   }
   return bridge;
 }
