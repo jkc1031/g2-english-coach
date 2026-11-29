@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.41</title>
+<title>G2 English Coach v1.0.43</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.41</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.43</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -135,7 +135,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.41</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.43</span></h2>
       </div>
       <div class="glass-wrap">
         <div class="glass-scale" id="glassScale">
@@ -849,13 +849,15 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     player.src = pcmToWavUrl(new Uint8Array(4800), 24000);
     player.play().catch(() => {});
   }
+  const ttsSourceOf = new Map();   // 문장 → "캐시" 또는 "Gemini" (화면 표시용)
   async function fetchEnglishAudio(text) {
-    if (ttsCache.has(text)) return ttsCache.get(text);
+    if (ttsCache.has(text)) { ttsSourceOf.set(text, "캐시"); return ttsCache.get(text); }
     const key = `${TTS_MODEL}|${TTS_VOICE}|${text}`;
     const disk = await ttsDiskGet(key);            // 저장된 음성이 있으면 Gemini 요청 없이 재사용
     if (disk) {
       const url = pcmToWavUrl(new Uint8Array(disk.pcm), disk.rate);
       ttsCache.set(text, url);
+      ttsSourceOf.set(text, "캐시");
       return url;
     }
     const data = await fetchWithKeyFailover(
@@ -875,6 +877,7 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
     const pcm = b64ToBytes(inline.data);
     const audioUrl = pcmToWavUrl(pcm, rate);
     ttsCache.set(text, audioUrl);
+    ttsSourceOf.set(text, "Gemini");
     ttsDiskPut(key, pcm, rate);                    // 성공한 문장만 저장 (기다리지 않음)
     return audioUrl;
   }
@@ -920,14 +923,24 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       }
     } catch { /* 저장 실패해도 재생에는 영향 없음 */ }
   }
-  async function ttsDiskClear() {
+  async function ttsDiskClear() {               // 지우기 전에 개수와 용량을 세어서 돌려준다
     const db = await ttsDb();
+    const all = await idbReq(db.transaction(TTS_STORE).objectStore(TTS_STORE).getAll());
+    const bytes = all.reduce((sum, r) => sum + (r.pcm?.byteLength || 0), 0);
     await idbReq(db.transaction(TTS_STORE, "readwrite").objectStore(TTS_STORE).clear());
+    return { count: all.length, bytes };
+  }
+  function fmtSize(bytes) {
+    return bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + " MB" : (bytes / 1024).toFixed(1) + " KB";
   }
   $("btnClearTts").onclick = async () => {
     ttsCache.clear();
-    try { await ttsDiskClear(); setStatus("음성 캐시를 비웠습니다. 다음 재생부터 Gemini에서 다시 만듭니다."); }
-    catch { setStatus("음성 캐시 비우기에 실패했습니다."); }
+    try {
+      const { count, bytes } = await ttsDiskClear();
+      setStatus(count
+        ? `음성 캐시 삭제 완료 · ${count}문장 · ${fmtSize(bytes)}`
+        : "삭제할 음성 캐시가 없습니다.");
+    } catch { setStatus("음성 캐시 비우기에 실패했습니다."); }
   };
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1010,7 +1023,8 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       const url = await cur;
       if (myId !== playId || !listenOn) return;
       if (typeof url === "string") {                 // 1순위: Gemini 음성
-        listenNote = `${i + 1}/${lines.length} 재생 중`; paintListen();
+        const src = ttsSourceOf.get(lines[i]) || "";   // 캐시에서 읽었는지 Gemini로 만들었는지 표시
+        listenNote = `${i + 1}/${lines.length} 재생 중 · ${src}`; paintListen();
         await playOnce(url, lines[i]);
       } else if (browserTtsReady()) {                // Gemini 실패 → 브라우저 음성으로 대신 읽기
         listenNote = `${i + 1}/${lines.length} 브라우저 음성`; paintListen();
