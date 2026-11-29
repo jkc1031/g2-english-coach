@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.47</title>
+<title>G2 English Coach v1.0.48</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.47</span></h1>
+  <h1>G2 English Coach <span style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.48</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -134,7 +134,7 @@
     <!-- G2 화면 -->
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.47</span></h2>
+        <h2 style="margin:0">이븐 G2 화면 (640 × 350) <span style="font-size:0.7em;font-weight:normal;opacity:0.7">v1.0.48</span></h2>
       </div>
       <div class="glass-wrap">
         <div class="glass-scale" id="glassScale">
@@ -1019,19 +1019,27 @@ JSON 객체 하나로만 출력: {"en": 영어 문장, "ko": 한국어, "grammar
       await speakBrowser(lines[i], myId);
     }
     if (myId === playId) {
+      // 끝난 뒤: 현재 카드 반복이면 같은 카드를, 전체 카드 반복이면 다음 카드를 이어서 읽는다
+      if (listenOn && !listenPaused && loopMode() === "card") {
+        listenNote = "반복 중"; paintListen(); replayCard(); return;
+      }
+      if (listenOn && !listenPaused && loopMode() === "all" && autoNext()) {
+        listenNote = "반복 중"; paintListen(); return;
+      }
       listenNote = "완료"; paintListen();
     }
   }
   // 전체 카드 반복: 현재 카드를 다 읽으면 다음 카드로, 마지막 다음은 처음으로 (프롬프트 카드 앞에서는 멈춤)
   function autoNext() {
     const t = activeTopic();
-    if (!t || !t.sentences.length) return;
+    if (!t || !t.sentences.length) return false;
     const nextIdx = (cursor + 1) % t.sentences.length;
     const nx = t.sentences[nextIdx];
-    if (!nx || nx.prompt) return;
+    if (!nx || nx.prompt) return false;
     cursor = nextIdx;
     showCardChange();
     speakSentence(nx);
+    return true;
   }
   // 한 문장을 끝까지 재생하고 끝나면 resolve (멈춤 대비 안전 시간 포함)
   function playOnce(url, text) {
