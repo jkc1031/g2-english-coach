@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>G2 English Coach v1.0.88</title>
+<title>Even G2 English Coach v1.0.89</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.88</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.89</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -194,6 +194,8 @@
               <option value="40">40초</option>
               <option value="50">50초</option>
               <option value="60">60초 (1분 집중)</option>
+              <option value="90">90초 (1분 30초)</option>
+              <option value="120">120초 (2분 깊은 학습)</option>
             </select>
           </div>
         </div>
@@ -235,6 +237,8 @@
               <option value="40">40초</option>
               <option value="50">50초</option>
               <option value="60">60초 (1분 집중)</option>
+              <option value="90">90초 (1분 30초)</option>
+              <option value="120">120초 (2분 깊은 학습)</option>
             </select>
           </div>
 
@@ -253,6 +257,8 @@
               <option value="40">40초</option>
               <option value="50">50초</option>
               <option value="60">60초 (1분 집중)</option>
+              <option value="90">90초 (1분 30초)</option>
+              <option value="120">120초 (2분 깊은 학습)</option>
             </select>
           </div>
 
@@ -271,6 +277,8 @@
               <option value="40">40초</option>
               <option value="50">50초</option>
               <option value="60">60초 (1분 주기)</option>
+              <option value="90">90초 (1분 30초)</option>
+              <option value="120">120초 (2분 깊은 학습)</option>
             </select>
           </div>
 
@@ -289,6 +297,8 @@
               <option value="40">40초</option>
               <option value="50">50초</option>
               <option value="60">60초</option>
+              <option value="90">90초 (1분 30초)</option>
+              <option value="120">120초 (2분 깊은 학습)</option>
             </select>
           </div>
         </div>
@@ -1066,11 +1076,6 @@
   }
 
   function toggleImmersionPlay() {
-    if (immersionMode === 'manual') {
-      setImmersionMode('pacing');
-      return;
-    }
-
     if (immersionPlaying) {
       immersionPlaying = false;
       clearTimeout(immersionTimer);
@@ -1088,39 +1093,38 @@
     const playBtn = $("btnImmersionPlay");
     const badge = $("immersionStatusBadge");
     if (playBtn) {
-      if (immersionMode === 'manual') {
-        playBtn.textContent = "▶ 자동 순환 시작";
-        playBtn.className = "primary";
-      } else if (immersionPlaying) {
+      if (immersionPlaying) {
         playBtn.textContent = "⏸ 일시 정지";
         playBtn.className = "danger";
       } else {
-        playBtn.textContent = "▶ 재개";
+        playBtn.textContent = (immersionMode === 'manual') ? "▶ 자동 순환 시작" : "▶ 재개";
         playBtn.className = "primary";
       }
     }
 
     if (badge) {
-      if (immersionMode === 'manual') {
-        badge.textContent = "💍 수동 제어 대기 중";
-        badge.style.background = "#1e293b";
-        badge.style.color = "#94a3b8";
-      } else if (immersionPlaying) {
-        const modeName = MODE_NAMES[immersionMode] || immersionMode;
+      if (immersionPlaying) {
+        const modeName = (immersionMode === 'manual') ? "💍 기본 순환" : (MODE_NAMES[immersionMode] || immersionMode);
         badge.textContent = `${modeName} (${immersionSeconds}초 주기)`;
         badge.style.background = "#064e3b";
         badge.style.color = "#34d399";
       } else {
-        badge.textContent = "⏸ 일시 정지됨";
-        badge.style.background = "#3b2a0c";
-        badge.style.color = "#fbbf24";
+        if (immersionMode === 'manual') {
+          badge.textContent = "💍 수동 제어 대기 중";
+          badge.style.background = "#1e293b";
+          badge.style.color = "#94a3b8";
+        } else {
+          badge.textContent = "⏸ 일시 정지됨";
+          badge.style.background = "#3b2a0c";
+          badge.style.color = "#fbbf24";
+        }
       }
     }
   }
 
   function startImmersionStep() {
     isMaskRevealed = false;
-    if (!immersionPlaying || immersionMode === 'manual') return;
+    if (!immersionPlaying) return;
     clearTimeout(immersionTimer);
 
     const sit = activeSituation();
@@ -1133,7 +1137,20 @@
     const cfg = getImmersionTimings(immersionSeconds);
     const s = sit.sentences[cursor];
 
-    if (immersionMode === 'pacing') {
+    if (immersionMode === 'manual') {
+      immersionPhase = 'full';
+      renderHud();
+      renderSentencesHighlight();
+      scrollToActiveCard();
+
+      const duration = Math.max(3000, immersionSeconds * 1000);
+      immersionTimer = setTimeout(() => {
+        if (!immersionPlaying || immersionMode !== 'manual') return;
+        cursor = (cursor + 1) % sit.sentences.length;
+        startImmersionStep();
+      }, duration);
+
+    } else if (immersionMode === 'pacing') {
       immersionPhase = 'trigger';
       renderHud();
       renderSentencesHighlight();
@@ -1521,8 +1538,9 @@
     isMaskRevealed = false;
     clearTimeout(immersionTimer);
 
-    if (immersionMode !== 'manual' && immersionPlaying) {
-      if (immersionPhase === 'trigger' || immersionPhase === 'hint' || immersionPhase === 'blackout') {
+    if (immersionPlaying) {
+      clearTimeout(immersionTimer);
+      if (immersionMode !== 'manual' && (immersionPhase === 'trigger' || immersionPhase === 'hint' || immersionPhase === 'blackout')) {
         immersionPhase = 'full';
         renderHud();
         const cfg = getImmersionTimings(immersionSeconds);
@@ -1546,8 +1564,7 @@
   function handleR1DoubleTap() {
     isMaskRevealed = false;
     clearTimeout(immersionTimer);
-    if (immersionMode !== 'manual' && immersionPlaying) {
-      clearTimeout(immersionTimer);
+    if (immersionPlaying) {
       const sit = activeSituation();
       if (sit && sit.sentences) cursor = (cursor - 1 + sit.sentences.length) % sit.sentences.length;
       startImmersionStep();
@@ -1556,10 +1573,42 @@
     }
   }
 
-  // ---------- Even Hub 이벤트 수신 (R1 링 디코더) ----------
+  // ---------- Even Hub 이벤트 수신 (Even G2 안경 템플 탭 & R1 링 통합 디코더) ----------
   function handleEvenEvent(ev) {
     if (!ev) return;
-    console.log("EvenHub 이벤트 수신:", ev);
+    console.log("[EvenHub Event]", JSON.stringify(ev));
+
+    // 1. Even Realities 공식 SDK sysEvent 규격 처리 (안경 템플 터치패드 & R1 링 공통)
+    if (ev.sysEvent) {
+      // Protobuf 직렬화 특성상 CLICK_EVENT가 0이므로 필드가 생략(undefined)되어 도착함
+      const type = (ev.sysEvent.eventType !== undefined && ev.sysEvent.eventType !== null)
+        ? Number(ev.sysEvent.eventType)
+        : 0; // 0 = CLICK_EVENT (Single Tap)
+
+      if (type === 3) { // DOUBLE_CLICK_EVENT (2번 터치)
+        handleR1DoubleTap();
+        return;
+      } else if (type === 0) { // CLICK_EVENT (1번 터치)
+        handleR1SingleTap();
+        return;
+      }
+    }
+
+    // 2. textEvent 규격 호환
+    if (ev.textEvent) {
+      const type = (ev.textEvent.eventType !== undefined && ev.textEvent.eventType !== null)
+        ? Number(ev.textEvent.eventType)
+        : 0;
+      if (type === 3) {
+        handleR1DoubleTap();
+        return;
+      } else if (type === 0) {
+        handleR1SingleTap();
+        return;
+      }
+    }
+
+    // 3. 레거시/시뮬레이터 액션 문자열 및 키보드 이벤트 호환
     const act = String(ev.action || ev.type || ev.gesture || ev.event || "").toLowerCase();
     if (act.includes("double") || act.includes("tap_2")) {
       handleR1DoubleTap();
