@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.0.95</title>
+<title>Even G2 English Coach v1.0.96</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.95</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.96</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -1445,13 +1445,16 @@ ${existing.length ? `이미 있는 대화(중복 금지): ${existing.join(" / ")
    - B: 내가 대화를 유쾌하게 이어가거나 마무리하는 마지막 한마디
 2. [난이도별 수준 및 문장 길이 규격 철저 준수]:
 ${levelSpecificPrompt}
-3. [문장 분석형 실전 해설 (tip) 규격 - 뻔한 상황/감정 설명 전면 금지, 100% 필수]:
-   - ★절대 금지★: "야근하는 동료를 걱정하며 다정하게~", "친근한 느낌을 줍니다" 같은 뻔한 상황 묘사나 태도/뉘앙스 사족 설명은 완전히 배제할 것!
-   - ★핵심 목표★: 위에서 생성한 실제 대화 문장 속에 들어간 '핵심 문법', '단어 조합', '숙어/구동사 패턴'이 어떤 원리로 조립되었는지만 명쾌하게 분석할 것!
-   - 중학교 기초 초보자도 바로 이해할 수 있도록, 반드시 아래와 같이 1), 2), 3) 번호를 매겨 각 1줄씩 작성하라:
-     1) 핵심 패턴·문법: 문장에 쓰인 필수 문법/동사 패턴 분석 (예: need to + 동사원형 = ~해야 한다 / aren't you? = 그렇지 않아요? 부가의문문)
-     2) 단어·숙어 조합: 문장에 쓰인 핵심 표현/숙어 조합 분석 (예: in ten minutes = 10분 뒤에('in + 시간'은 ~후에) / finish this report = 이 보고서를 끝내다)
-     3) 1초 응용 패턴: 해당 핵심 패턴에 쉬운 중학 단어 1개만 바꾼 실전 예문 (예: I need to go home now.)
+3. [문장 분석형 실전 알맹이 해설 (tip) 규격 - 사족/고정제목 전면 금지, 유동적 N개(최소 3개 이상)]:
+   - ★절대 금지 1★: "야근하는 동료를 걱정하며~", "다정하게~" 같은 뻔한 상황/감정 묘사나 사족 설명은 100% 완전 배제할 것!
+   - ★절대 금지 2 (화면 공간 절약)★: "1) 핵심 패턴·문법:", "2) 단어·숙어 조합:", "3) 1초 응용 패턴:" 같은 고정 카테고리 제목 텍스트를 절대로 붙이지 말 것! 작은 안경 화면 절약을 위해 번호 바로 뒤에 '알맹이 내용'만 직결하라!
+   - ★유동적 해설 개수 (최소 3개 이상)★: 딱 3개로 틀에 박히게 제한하지 말고, 생성된 4턴 대화 속 문장들에 들어간 알짜배기 배울 점(문법 조립, 구동사, 단어 결합, 필수 표현, 1초 응용 등)을 대화 내용에 맞게 필요한 만큼 유동적으로(최소 3개 이상, 3~5개 등) 모두 제공하라.
+   - 각 번호별 알맹이 예시:
+     1) need to + 동사원형 = ~해야 한다 (need to finish: 끝내야 한다)
+     2) in ten minutes = 10분 뒤에 ('in + 시간'은 ~후에)
+     3) Working late tonight, aren't you? = 그렇지 않아요? 상대방 동의를 구하는 부가의문문
+     4) go home(집에 가다) vs leave(자리/퇴근으로 떠나다)
+     5) I need to leave now. (나 지금 출발해야 해)
 
 각 항목마다 반드시 아래 JSON 구조로 ${count}개 세트를 배열로 반환하라:
 [
@@ -1462,7 +1465,7 @@ ${levelSpecificPrompt}
       { "speaker": "A", "en": "상대방 2차 발화 영어", "ko": "자연스러운 한국어 뜻" },
       { "speaker": "B", "en": "나의 2차 마무리 영어 (수준별 문장길이 준수)", "ko": "자연스러운 한국어 뜻" }
     ],
-    "tip": "1) 핵심 패턴·문법: need to + 동사원형 = ~해야 한다\n2) 단어·숙어 조합: in ten minutes = 10분 뒤에 (in + 시간 = ~후에)\n3) 1초 응용 패턴: I need to go home now."
+    "tip": "1) need to + 동사원형 = ~해야 한다 (need to finish: 끝내야 한다)\n2) in ten minutes = 10분 뒤에 (in + 시간 = ~후에)\n3) Working late tonight, aren't you? = 부가의문문 (그렇지 않아요?)\n4) I need to leave now. (나 지금 가야 해)"
   }
 ]
 
