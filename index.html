@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.0.89</title>
+<title>Even G2 English Coach v1.0.91</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.89</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.91</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -157,15 +157,6 @@
         <h2 style="margin:0">👓 Even G2 안경 화면 (640 × 350)</h2>
       </div>
       <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
-        <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:4px" title="영어 문장을 부분 가려 머릿속 능동 회상 유도">
-          <span style="color:#e2e8f0;font-weight:600">🧠 문장 가리기:</span>
-          <select id="selMaskLevel" style="padding:4px 8px;font-size:12px;font-weight:600;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
-            <option value="100">100% (다보이기 - 기본)</option>
-            <option value="70">70% 보이기 (30% 빈칸)</option>
-            <option value="50">50% 보이기 (50% 빈칸)</option>
-            <option value="30">30% 보이기 (70% 빈칸)</option>
-          </select>
-        </label>
         <span class="live-dot" style="font-size:12px;color:var(--acc)">안경 디스플레이 실시간 연동 중</span>
       </div>
     </div>
@@ -174,18 +165,27 @@
     <!-- 640 × 350 그린 디스플레이 뷰포트 -->
     <div id="hud"></div>
 
-    <!-- 🌟 무의식 시각 몰입 모드 (Visual Immersion Engine) -->
+    <!-- 📚 공부방법 (자동 순환 & 문장 가리기 통합) -->
     <div class="card" style="background:#0e131f;border:1px solid #1e293b;padding:12px;border-radius:10px;margin-top:12px">
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:0;flex-wrap:wrap;gap:10px">
         <div class="row" style="gap:8px;align-items:center">
-          <span style="font-size:13px;font-weight:700;color:#f8fafc">✨ 시각 몰입 모드</span>
-          <span id="immersionStatusBadge" style="background:#1e293b;color:#94a3b8;font-size:11px;padding:3px 8px;border-radius:12px">💍 수동 제어 대기 중</span>
+          <span style="font-size:13px;font-weight:700;color:#f8fafc">📚 공부방법</span>
+          <span id="studyStatusBadge" style="background:#1e293b;color:#94a3b8;font-size:11px;padding:3px 8px;border-radius:12px">💍 수동 학습 중</span>
         </div>
-        <div class="row" style="gap:6px;align-items:center">
-          <button id="btnImmersionPlay" class="primary" style="padding:5px 12px;font-size:11px;border-radius:6px;cursor:pointer">▶ 자동 순환 시작</button>
+        <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:5px" title="영어 문장을 부분 가려 머릿속 능동 회상 유도">
+            <span style="color:#e2e8f0;font-weight:600">🧠 문장 가리기:</span>
+            <select id="selMaskLevel" style="padding:4px 8px;font-size:12px;font-weight:600;background:#131a2a;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
+              <option value="100">100% (다보이기 - 기본)</option>
+              <option value="70">70% 보이기 (30% 빈칸)</option>
+              <option value="50">50% 보이기 (50% 빈칸)</option>
+              <option value="30">30% 보이기 (70% 빈칸)</option>
+            </select>
+          </label>
+          <button id="btnAutoCycle" class="primary" style="padding:5px 12px;font-size:11px;border-radius:6px;cursor:pointer">▶ 자동 순환 시작</button>
           <div class="row" style="gap:4px;align-items:center">
             <span style="font-size:11px;color:#94a3b8">⏱️ 노출 주기:</span>
-            <select id="selImmersionSeconds" style="padding:4px 8px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px;cursor:pointer">
+            <select id="selCycleSeconds" style="padding:4px 8px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px;cursor:pointer">
               <option value="5">5초 (빠른 회전)</option>
               <option value="10">10초</option>
               <option value="15" selected>15초 (추천 · 여유)</option>
@@ -194,109 +194,6 @@
               <option value="40">40초</option>
               <option value="50">50초</option>
               <option value="60">60초 (1분 집중)</option>
-              <option value="90">90초 (1분 30초)</option>
-              <option value="120">120초 (2분 깊은 학습)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- 5단 모드 선택 탭 버튼 -->
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
-        <button id="btnModeManual" class="mode-tab active" data-mode="manual">💍 수동 제어</button>
-        <button id="btnModePacing" class="mode-tab" data-mode="pacing">⏱️ 1. 시간차 핑퐁</button>
-        <button id="btnModeZeigarnik" class="mode-tab" data-mode="zeigarnik">🕳️ 2. 자이가르닉</button>
-        <button id="btnModePulse" class="mode-tab" data-mode="pulse">🌙 3. 간헐적 팝업</button>
-        <button id="btnModeChunk" class="mode-tab" data-mode="chunk">🔤 4. 청크 플래시</button>
-      </div>
-
-      <!-- 모드별 실시간 설명 및 가이드 바 -->
-      <div id="immersionGuideText" style="font-size:11px;color:#94a3b8;line-height:1.5;background:#090d16;padding:8px 10px;border-radius:6px;border:1px solid #1e293b;margin-bottom:10px">
-        💡 <b>수동 제어:</b> R1 링 터치나 카드 클릭으로 내가 원할 때 직접 넘겨봅니다.
-      </div>
-
-      <!-- ⚙️ 4대 모드별 개별 속도 맞춤 제어 패널 -->
-      <div style="background:#090d16;border:1px solid #1e293b;border-radius:8px;padding:10px">
-        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
-          <span style="font-size:12px;font-weight:700;color:#34d399">⚙️ 4대 몰입 모드별 독립 속도 제어</span>
-          <button id="btnResetSpeeds" class="secondary" style="padding:2px 8px;font-size:10px;border-radius:4px;cursor:pointer">초기값 복원</button>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:8px">
-          <!-- 1. 시간차 핑퐁 (1초 즉시 확인) -->
-          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
-            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
-              <span style="font-size:11px;font-weight:700;color:#f8fafc">⏱️ 1. 시간차 핑퐁</span>
-              <span style="font-size:10px;color:#94a3b8">1초 즉시 확인</span>
-            </div>
-            <select id="selSpeedPacing" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
-              <option value="5">5초 (빠른 회전)</option>
-              <option value="10">10초</option>
-              <option value="15" selected>15초 (추천 · 여유)</option>
-              <option value="20">20초</option>
-              <option value="30">30초 (편안한 섀도잉)</option>
-              <option value="40">40초</option>
-              <option value="50">50초</option>
-              <option value="60">60초 (1분 집중)</option>
-              <option value="90">90초 (1분 30초)</option>
-              <option value="120">120초 (2분 깊은 학습)</option>
-            </select>
-          </div>
-
-          <!-- 2. 자이가르닉 (문장 완성하기) -->
-          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
-            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
-              <span style="font-size:11px;font-weight:700;color:#f8fafc">🕳️ 2. 자이가르닉</span>
-              <span style="font-size:10px;color:#94a3b8">문장 완성하기</span>
-            </div>
-            <select id="selSpeedZeigarnik" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
-              <option value="5">5초 (빠른 회전)</option>
-              <option value="10">10초</option>
-              <option value="15" selected>15초 (추천 · 여유)</option>
-              <option value="20">20초</option>
-              <option value="30">30초 (편안한 섀도잉)</option>
-              <option value="40">40초</option>
-              <option value="50">50초</option>
-              <option value="60">60초 (1분 집중)</option>
-              <option value="90">90초 (1분 30초)</option>
-              <option value="120">120초 (2분 깊은 학습)</option>
-            </select>
-          </div>
-
-          <!-- 3. 간헐적 팝업 -->
-          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
-            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
-              <span style="font-size:11px;font-weight:700;color:#f8fafc">🌙 3. 간헐적 팝업</span>
-              <span style="font-size:10px;color:#94a3b8">투명 시야 암전</span>
-            </div>
-            <select id="selSpeedPulse" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
-              <option value="5">5초</option>
-              <option value="10">10초</option>
-              <option value="15">15초</option>
-              <option value="20" selected>20초 (추천 · 8s 암전)</option>
-              <option value="30">30초 (여유 휴식)</option>
-              <option value="40">40초</option>
-              <option value="50">50초</option>
-              <option value="60">60초 (1분 주기)</option>
-              <option value="90">90초 (1분 30초)</option>
-              <option value="120">120초 (2분 깊은 학습)</option>
-            </select>
-          </div>
-
-          <!-- 4. 청크 플래시 -->
-          <div style="background:#111827;border:1px solid #1f2937;padding:8px;border-radius:6px">
-            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
-              <span style="font-size:11px;font-weight:700;color:#f8fafc">🔤 4. 청크 플래시</span>
-              <span style="font-size:10px;color:#94a3b8">중앙 스트리밍</span>
-            </div>
-            <select id="selSpeedChunk" style="width:100%;padding:4px;font-size:11px;background:#0e131f;color:#34d399;font-weight:600;border:1px solid #374151;border-radius:4px;cursor:pointer">
-              <option value="5">5초 (초고속 스트림)</option>
-              <option value="10" selected>10초 (추천 · 적정)</option>
-              <option value="15">15초 (여유 청크)</option>
-              <option value="20">20초</option>
-              <option value="30">30초</option>
-              <option value="40">40초</option>
-              <option value="50">50초</option>
-              <option value="60">60초</option>
               <option value="90">90초 (1분 30초)</option>
               <option value="120">120초 (2분 깊은 학습)</option>
             </select>
@@ -638,12 +535,7 @@
 
   // 주제 선택 시 (스마트 자동 채움)
   function selectTopic(id) {
-    if (immersionPlaying) {
-      immersionPlaying = false;
-      clearTimeout(immersionTimer);
-      immersionTimer = null;
-      updateImmersionControls();
-    }
+    if (isAutoCycling) stopAutoCycle();
     state.activeTopicId = id;
     const t = activeTopic();
     if (t) {
@@ -662,12 +554,7 @@
 
   // 상황 선택 시 (스마트 자동 채움)
   function selectSituation(topicId, sitId) {
-    if (immersionPlaying) {
-      immersionPlaying = false;
-      clearTimeout(immersionTimer);
-      immersionTimer = null;
-      updateImmersionControls();
-    }
+    if (isAutoCycling) stopAutoCycle();
     state.activeTopicId = topicId;
     state.activeSituationId = sitId;
     const t = activeTopic();
@@ -715,8 +602,8 @@
         $("newSituation").focus();
         return;
       }
-      if (t.situations.some(s => s.title.trim().toLowerCase() === sitTitle.toLowerCase())) {
-        alert(`'${t.name}' 아래에 이미 '${sitTitle}' 상황이 존재합니다.`);
+      if (t.situations.some(s => s.title.trim().toLowerCase() === sitTitle.toLowerCase() && (s.level || "중급") === level)) {
+        alert(`'${t.name}' 아래에 이미 [${level}] '${sitTitle}' 상황이 존재합니다.`);
         $("newSituation").focus();
         return;
       }
@@ -732,7 +619,7 @@
     $("newSituation").value = "";
     $("newSituation").focus();
     save(); refreshAll();
-    setStatus(`'${t.name} > ${sitTitle}' 상황이 준비되었습니다.`);
+    setStatus(`'${t.name} > ${sitTitle} [${level}]' 상황이 준비되었습니다.`);
   }
 
   function deleteTopic(id) {
@@ -807,27 +694,60 @@
       d.className = "st-card" + (i === cursor ? " active" : "");
       
       const isCurRev = (i === cursor && isMaskRevealed);
-      const maskedReply = maskSentence(s.en, isCurRev);
-      const sims = normSim(s.similar).slice(0, 1);
-      const simHtml = sims.map((x) => {
-        const maskedSim = maskSentence(x.en, isCurRev);
-        return `<div class="st-sim">• 다른 표현: <b>${escapeHtml(maskedSim)}</b>${x.ko ? ' (' + escapeHtml(x.ko) + ')' : ''}</div>`;
-      }).join("");
-      const tipHtml = s.tip ? `<div class="st-tip">💡 <b>초보자 해설(문법·숙어):</b> ${escapeHtml(s.tip)}</div>` : "";
-      
-      d.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-          <div style="flex:1;min-width:0">
-            ${s.trigger ? `<div class="st-trigger">👤 <b>상대방:</b> "${escapeHtml(s.trigger)}"${s.trigger_ko ? ` <span style="color:#94a3b8;font-size:12px;font-weight:400">(${escapeHtml(s.trigger_ko)})</span>` : ""}</div>` : ""}
-            <div class="st-reply">💬 ${escapeHtml(maskedReply)}</div>
-            ${s.ko ? `<div class="st-ko">(${escapeHtml(s.ko)})</div>` : ""}
+
+      if (s.dialogue && s.dialogue.length) {
+        // A-B-A-B 실전 대화형 뷰어 (8줄 이상 시 내부 스크롤 및 전체 보존)
+        const dialHtml = s.dialogue.map(item => {
+          const isB = (item.speaker === 'B');
+          const masked = isB ? maskSentence(item.en, isCurRev) : item.en;
+          const bg = isB ? '#13231e' : '#141a29';
+          const border = isB ? '#059669' : '#334155';
+          const textColor = isB ? '#34d399' : '#cbd5e1';
+          const speakerName = isB ? '💬 나 (B)' : '👤 상대방 (A)';
+          return `
+            <div style="padding:6px 10px;margin-bottom:6px;background:${bg};border:1px solid ${border};border-radius:6px">
+              <div style="font-size:11px;font-weight:700;color:${textColor};margin-bottom:2px">${speakerName}</div>
+              <div class="${isB ? 'st-dial-b' : ''}" style="font-size:14px;font-weight:600;color:${textColor}">${escapeHtml(masked)}</div>
+              ${item.ko ? `<div style="font-size:12px;color:#94a3b8;margin-top:2px">(${escapeHtml(item.ko)})</div>` : ''}
+            </div>
+          `;
+        }).join("");
+
+        d.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div style="flex:1;min-width:0;max-height:280px;overflow-y:auto;padding-right:4px">
+              ${dialHtml}
+              ${s.tip ? `<div style="margin-top:8px;padding:8px 10px;background:#1a1d24;border-left:3px solid #f59e0b;border-radius:4px;font-size:12px;color:#fde68a;line-height:1.4">💡 <b>해설:</b> ${escapeHtml(s.tip)}</div>` : ''}
+            </div>
+            <div class="row" style="gap:4px;flex-shrink:0">
+              <button class="st-del" title="이 대화 삭제" style="padding:4px 8px;font-size:12px">🗑️</button>
+            </div>
           </div>
-          <div class="row" style="gap:4px;flex-shrink:0">
-            <button class="st-del" title="이 문장 삭제" style="padding:4px 8px;font-size:12px">🗑️</button>
+        `;
+      } else {
+        // 기존 1문답 카드 호환 렌더링
+        const maskedReply = maskSentence(s.en, isCurRev);
+        const sims = normSim(s.similar).slice(0, 1);
+        const simHtml = sims.map((x) => {
+          const maskedSim = maskSentence(x.en, isCurRev);
+          return `<div class="st-sim">• 다른 표현: <b>${escapeHtml(maskedSim)}</b>${x.ko ? ' (' + escapeHtml(x.ko) + ')' : ''}</div>`;
+        }).join("");
+        const tipHtml = s.tip ? `<div class="st-tip">💡 <b>초보자 해설(문법·숙어):</b> ${escapeHtml(s.tip)}</div>` : "";
+        
+        d.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div style="flex:1;min-width:0;max-height:280px;overflow-y:auto;padding-right:4px">
+              ${s.trigger ? `<div class="st-trigger">👤 <b>상대방:</b> "${escapeHtml(s.trigger)}"${s.trigger_ko ? ` <span style="color:#94a3b8;font-size:12px;font-weight:400">(${escapeHtml(s.trigger_ko)})</span>` : ""}</div>` : ""}
+              <div class="st-reply">💬 ${escapeHtml(maskedReply)}</div>
+              ${s.ko ? `<div class="st-ko">(${escapeHtml(s.ko)})</div>` : ""}
+            </div>
+            <div class="row" style="gap:4px;flex-shrink:0">
+              <button class="st-del" title="이 문장 삭제" style="padding:4px 8px;font-size:12px">🗑️</button>
+            </div>
           </div>
-        </div>
-        ${(simHtml || tipHtml) ? `<div class="st-details">${simHtml}${tipHtml}</div>` : ""}
-      `;
+          ${(simHtml || tipHtml) ? `<div class="st-details">${simHtml}${tipHtml}</div>` : ""}
+        `;
+      }
 
       // 개별 삭제 이벤트
       const delBtn = d.querySelector(".st-del");
@@ -862,17 +782,31 @@
       const el = $(`sent-item-${i}`);
       if (el) {
         el.classList.toggle("active", i === cursor);
-        const rep = el.querySelector(".st-reply");
         const isCurRev = (i === cursor && isMaskRevealed);
-        if (rep) rep.textContent = "💬 " + maskSentence(s.en, isCurRev);
-        const simEls = el.querySelectorAll(".st-sim");
-        const sims = normSim(s.similar).slice(0, 1);
-        simEls.forEach((se, si) => {
-          if (sims[si]) {
-            const maskedSim = maskSentence(sims[si].en, isCurRev);
-            se.innerHTML = `• 다른 표현: <b>${escapeHtml(maskedSim)}</b>${sims[si].ko ? ' (' + escapeHtml(sims[si].ko) + ')' : ''}`;
-          }
-        });
+
+        if (s.dialogue && s.dialogue.length) {
+          const bEls = el.querySelectorAll(".st-dial-b");
+          let bIdx = 0;
+          s.dialogue.forEach(item => {
+            if (item.speaker === 'B') {
+              if (bEls[bIdx]) {
+                bEls[bIdx].textContent = maskSentence(item.en, isCurRev);
+              }
+              bIdx++;
+            }
+          });
+        } else {
+          const rep = el.querySelector(".st-reply");
+          if (rep) rep.textContent = "💬 " + maskSentence(s.en, isCurRev);
+          const simEls = el.querySelectorAll(".st-sim");
+          const sims = normSim(s.similar).slice(0, 1);
+          simEls.forEach((se, si) => {
+            if (sims[si]) {
+              const maskedSim = maskSentence(sims[si].en, isCurRev);
+              se.innerHTML = `• 다른 표현: <b>${escapeHtml(maskedSim)}</b>${sims[si].ko ? ' (' + escapeHtml(sims[si].ko) + ')' : ''}`;
+            }
+          });
+        }
       }
     });
 
@@ -919,337 +853,82 @@
   }
 
   // =========================================================================
-  // 🌟 시각 몰입 모드 (Visual Immersion Engine)
+  // 📚 공부방법 & 자동 순환 제어 (Auto-Cycle & Active Recall Engine)
   // =========================================================================
-  let immersionMode = 'manual'; // 'manual' | 'pacing' | 'zeigarnik' | 'pulse' | 'chunk'
-  let immersionPlaying = false;
-  let immersionSeconds = 15; // 현재 활성 모드의 초
-  let immersionPhase = 'full'; // 'trigger' | 'hint' | 'reflex' | 'blackout' | 'chunk' | 'full'
-  let immersionTimer = null;
-  let chunkWords = [];
-  let chunkIdx = 0;
+  let isAutoCycling = false;
+  let cycleSeconds = parseInt(localStorage.getItem("g2_cycle_seconds") || "15", 10);
+  let cycleTimer = null;
 
-  // 4대 모드별 기본 독립 속도(초)
-  const DEFAULT_MODE_SPEEDS = {
-    pacing: 15,    // 1. 시간차 핑퐁 (1초 즉시 확인)
-    zeigarnik: 15, // 2. 자이가르닉 (문장 완성하기)
-    pulse: 20,     // 3. 간헐적 팝업 (문장 9s + 암전 휴식 11s)
-    chunk: 10      // 4. 청크 플래시 (단어 덩어리 고속 스트리밍)
-  };
-
-  let modeSpeeds = { ...DEFAULT_MODE_SPEEDS };
-
-  function loadModeSpeeds() {
-    try {
-      const saved = localStorage.getItem('g2_mode_speeds_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        Object.keys(DEFAULT_MODE_SPEEDS).forEach(k => {
-          if (parsed[k] && [5,10,15,20,30,40,50,60].includes(Number(parsed[k]))) {
-            modeSpeeds[k] = Number(parsed[k]);
-          }
-        });
-      }
-    } catch (e) {
-      console.warn("모드 속도 로드 실패:", e);
-    }
-  }
-
-  function saveModeSpeeds() {
-    try {
-      localStorage.setItem('g2_mode_speeds_v1', JSON.stringify(modeSpeeds));
-    } catch (e) {
-      console.warn("모드 속도 저장 실패:", e);
-    }
-  }
-
-  function syncSpeedDropdowns() {
-    if ($("selSpeedPacing")) $("selSpeedPacing").value = String(modeSpeeds.pacing);
-    if ($("selSpeedZeigarnik")) $("selSpeedZeigarnik").value = String(modeSpeeds.zeigarnik);
-    if ($("selSpeedPulse")) $("selSpeedPulse").value = String(modeSpeeds.pulse);
-    if ($("selSpeedChunk")) $("selSpeedChunk").value = String(modeSpeeds.chunk);
-
-    if (immersionMode !== 'manual' && modeSpeeds[immersionMode]) {
-      immersionSeconds = modeSpeeds[immersionMode];
-      if ($("selImmersionSeconds")) $("selImmersionSeconds").value = String(immersionSeconds);
-    }
-  }
-
-  function getImmersionTimings(totalSec) {
-    const sec = parseInt(totalSec, 10) || 15;
-    const ms = Math.max(4000, sec * 1000);
-
-    // 1. 시간차 핑퐁 (1초 즉시 확인): 질문에 약 32% 배분(최소 1.8초, 최대 8초), 나머지 답변 노출
-    const pacingTrigger = Math.min(Math.max(1800, Math.round(ms * 0.32)), 8000);
-    const pacingReflex = Math.max(1800, ms - pacingTrigger);
-
-    // 2. 자이가르닉 (문장 완성하기): 질문 25%, 힌트 25%, 완성문 50%
-    const zeigarnikTrigger = Math.min(Math.max(1200, Math.round(ms * 0.25)), 6000);
-    const zeigarnikHint = Math.min(Math.max(1500, Math.round(ms * 0.25)), 6000);
-    const zeigarnikFull = Math.max(2000, ms - zeigarnikTrigger - zeigarnikHint);
-
-    // 3. 간헐적 팝업: 문장 노출 45%, 안경 화면 암전(투명 시야) 휴식 55%
-    const pulseActive = Math.round(ms * 0.45);
-    const pulseBlackout = ms - pulseActive;
-
-    // 4. 청크 플래시: 청크당 표시 간격 및 전체 문장 마무리 대기
-    const chunkDuration = Math.min(Math.max(650, Math.round(ms * 0.07)), 2200);
-    const chunkFullWait = Math.max(1600, Math.round(ms * 0.38));
-
-    return {
-      sec,
-      ms,
-      pacingTrigger,
-      pacingReflex,
-      zeigarnikTrigger,
-      zeigarnikHint,
-      zeigarnikFull,
-      pulseActive,
-      pulseBlackout,
-      chunkDuration,
-      chunkFullWait
-    };
-  }
-
-    const MODE_NAMES = {
-    manual: "수동 제어",
-    pacing: "1. 시간차 핑퐁",
-    zeigarnik: "2. 자이가르닉",
-    pulse: "3. 간헐적 팝업",
-    chunk: "4. 청크 플래시"
-  };
-
-  const MODE_INFO = {
-    manual: {
-      guide: "💡 <b>수동 제어:</b> R1 링 터치나 카드 클릭으로 내가 원할 때 직접 넘겨봅니다."
-    },
-    pacing: {
-      guide: "⏱️ <b>시간차 핑퐁:</b> 상대방 질문 노출 ➔ 뇌가 답변을 생각할 시간 대기 ➔ 내 1초 반사 답변 팝업 ➔ 다음 문장 순환"
-    },
-    zeigarnik: {
-      guide: "🕳️ <b>자이가르닉:</b> 질문 ➔ 내 답변 첫 1~2단어 힌트 ➔ 완성문 노출로 뇌의 호기심과 기억 정착을 극대화합니다."
-    },
-    pulse: {
-      guide: "🌙 <b>간헐적 팝업:</b> 문장 노출 후 안경 화면 암전(투명 시야) 휴식을 거쳐 새로운 문장이 시야에 툭 팝업됩니다."
-    },
-    chunk: {
-      guide: "🔤 <b>청크 플래시:</b> 눈동자 이동 없이 시야 중앙에 2~3단어 덩어리가 꽂히듯 교체 투사됩니다."
-    }
-  };
-
-  function setImmersionMode(mode) {
-    if (immersionMode === mode && immersionPlaying) return;
-    immersionMode = mode;
-    clearTimeout(immersionTimer);
-    immersionTimer = null;
-
-    if (mode !== 'manual' && modeSpeeds[mode]) {
-      immersionSeconds = modeSpeeds[mode];
-      if ($("selImmersionSeconds")) $("selImmersionSeconds").value = String(immersionSeconds);
-    }
-
-    const tabIds = {
-      manual: "btnModeManual",
-      pacing: "btnModePacing",
-      zeigarnik: "btnModeZeigarnik",
-      pulse: "btnModePulse",
-      chunk: "btnModeChunk"
-    };
-    Object.keys(tabIds).forEach(k => {
-      const el = $(tabIds[k]);
-      if (el) el.classList.toggle("active", k === mode);
-    });
-
-    const info = MODE_INFO[mode] || MODE_INFO.manual;
-    if ($("immersionGuideText")) $("immersionGuideText").innerHTML = info.guide;
-    if (mode === 'manual') {
-      immersionPlaying = false;
-      immersionPhase = 'full';
-      updateImmersionControls();
-      renderHud();
-      return;
-    }
-
-    immersionPlaying = true;
-    updateImmersionControls();
-    startImmersionStep();
-  }
-
-  function toggleImmersionPlay() {
-    if (immersionPlaying) {
-      immersionPlaying = false;
-      clearTimeout(immersionTimer);
-      immersionTimer = null;
-      updateImmersionControls();
-      renderHud();
+  function toggleAutoCycle() {
+    if (isAutoCycling) {
+      stopAutoCycle();
     } else {
-      immersionPlaying = true;
-      updateImmersionControls();
-      startImmersionStep();
+      startAutoCycle();
     }
   }
 
-  function updateImmersionControls() {
-    const playBtn = $("btnImmersionPlay");
-    const badge = $("immersionStatusBadge");
+  function startAutoCycle() {
+    isAutoCycling = true;
+    updateCycleControls();
+    scheduleNextCycle();
+  }
+
+  function stopAutoCycle() {
+    isAutoCycling = false;
+    if (cycleTimer) {
+      clearTimeout(cycleTimer);
+      cycleTimer = null;
+    }
+    updateCycleControls();
+  }
+
+  function scheduleNextCycle() {
+    if (cycleTimer) clearTimeout(cycleTimer);
+    if (!isAutoCycling) return;
+
+    const duration = Math.max(3000, cycleSeconds * 1000);
+    cycleTimer = setTimeout(() => {
+      if (!isAutoCycling) return;
+      isMaskRevealed = false;
+      const sit = activeSituation();
+      if (sit && sit.sentences && sit.sentences.length > 0) {
+        cursor = (cursor + 1) % sit.sentences.length;
+        renderHud();
+        renderSentencesHighlight();
+        scrollToActiveCard();
+        pushSentenceToGlasses();
+      }
+      scheduleNextCycle();
+    }, duration);
+  }
+
+  function updateCycleControls() {
+    const playBtn = $("btnAutoCycle");
+    const badge = $("studyStatusBadge");
     if (playBtn) {
-      if (immersionPlaying) {
-        playBtn.textContent = "⏸ 일시 정지";
+      if (isAutoCycling) {
+        playBtn.textContent = "⏸ 자동 순환 정지";
         playBtn.className = "danger";
       } else {
-        playBtn.textContent = (immersionMode === 'manual') ? "▶ 자동 순환 시작" : "▶ 재개";
+        playBtn.textContent = "▶ 자동 순환 시작";
         playBtn.className = "primary";
       }
     }
-
     if (badge) {
-      if (immersionPlaying) {
-        const modeName = (immersionMode === 'manual') ? "💍 기본 순환" : (MODE_NAMES[immersionMode] || immersionMode);
-        badge.textContent = `${modeName} (${immersionSeconds}초 주기)`;
+      if (isAutoCycling) {
+        badge.textContent = `▶ 자동 순환 중 (${cycleSeconds}초 주기)`;
         badge.style.background = "#064e3b";
         badge.style.color = "#34d399";
       } else {
-        if (immersionMode === 'manual') {
-          badge.textContent = "💍 수동 제어 대기 중";
-          badge.style.background = "#1e293b";
-          badge.style.color = "#94a3b8";
-        } else {
-          badge.textContent = "⏸ 일시 정지됨";
-          badge.style.background = "#3b2a0c";
-          badge.style.color = "#fbbf24";
-        }
+        badge.textContent = "💍 수동 학습 중";
+        badge.style.background = "#1e293b";
+        badge.style.color = "#94a3b8";
       }
-    }
-  }
-
-  function startImmersionStep() {
-    isMaskRevealed = false;
-    if (!immersionPlaying) return;
-    clearTimeout(immersionTimer);
-
-    const sit = activeSituation();
-    if (!sit || !sit.sentences || !sit.sentences.length) {
-      immersionPlaying = false;
-      updateImmersionControls();
-      return;
-    }
-
-    const cfg = getImmersionTimings(immersionSeconds);
-    const s = sit.sentences[cursor];
-
-    if (immersionMode === 'manual') {
-      immersionPhase = 'full';
-      renderHud();
-      renderSentencesHighlight();
-      scrollToActiveCard();
-
-      const duration = Math.max(3000, immersionSeconds * 1000);
-      immersionTimer = setTimeout(() => {
-        if (!immersionPlaying || immersionMode !== 'manual') return;
-        cursor = (cursor + 1) % sit.sentences.length;
-        startImmersionStep();
-      }, duration);
-
-    } else if (immersionMode === 'pacing') {
-      immersionPhase = 'trigger';
-      renderHud();
-      renderSentencesHighlight();
-      scrollToActiveCard();
-
-      immersionTimer = setTimeout(() => {
-        if (!immersionPlaying) return;
-        immersionPhase = 'reflex';
-        renderHud();
-
-        immersionTimer = setTimeout(() => {
-          if (!immersionPlaying) return;
-          cursor = (cursor + 1) % sit.sentences.length;
-          startImmersionStep();
-        }, cfg.pacingReflex);
-      }, cfg.pacingTrigger);
-
-    } else if (immersionMode === 'zeigarnik') {
-      immersionPhase = 'trigger';
-      renderHud();
-      renderSentencesHighlight();
-      scrollToActiveCard();
-
-      immersionTimer = setTimeout(() => {
-        if (!immersionPlaying) return;
-        immersionPhase = 'hint';
-        renderHud();
-
-        immersionTimer = setTimeout(() => {
-          if (!immersionPlaying) return;
-          immersionPhase = 'full';
-          renderHud();
-
-          immersionTimer = setTimeout(() => {
-            if (!immersionPlaying) return;
-            cursor = (cursor + 1) % sit.sentences.length;
-            startImmersionStep();
-          }, cfg.zeigarnikFull);
-        }, cfg.zeigarnikHint);
-      }, cfg.zeigarnikTrigger);
-
-    } else if (immersionMode === 'pulse') {
-      immersionPhase = 'full';
-      renderHud();
-      renderSentencesHighlight();
-      scrollToActiveCard();
-
-      immersionTimer = setTimeout(() => {
-        if (!immersionPlaying) return;
-        immersionPhase = 'blackout';
-        renderHud();
-
-        immersionTimer = setTimeout(() => {
-          if (!immersionPlaying) return;
-          cursor = (cursor + 1) % sit.sentences.length;
-          startImmersionStep();
-        }, cfg.pulseBlackout);
-      }, cfg.pulseActive);
-
-    } else if (immersionMode === 'chunk') {
-      const words = (s.en || "").trim().split(/\s+/).filter(Boolean);
-      chunkWords = [];
-      let i = 0;
-      while (i < words.length) {
-        const take = (words.length - i <= 4) ? (words.length - i) : 2;
-        chunkWords.push(words.slice(i, i + take).join(" "));
-        i += take;
-      }
-      if (chunkWords.length === 0) chunkWords = [s.en || ""];
-      chunkIdx = 0;
-      immersionPhase = 'chunk';
-
-      renderHud();
-      renderSentencesHighlight();
-      scrollToActiveCard();
-
-      function stepChunk() {
-        if (!immersionPlaying) return;
-        chunkIdx++;
-        if (chunkIdx < chunkWords.length) {
-          renderHud();
-          immersionTimer = setTimeout(stepChunk, cfg.chunkDuration);
-        } else {
-          immersionPhase = 'full';
-          renderHud();
-          immersionTimer = setTimeout(() => {
-            if (!immersionPlaying) return;
-            cursor = (cursor + 1) % sit.sentences.length;
-            startImmersionStep();
-          }, cfg.chunkFullWait);
-        }
-      }
-
-      immersionTimer = setTimeout(stepChunk, cfg.chunkDuration);
     }
   }
 
   // ---------- Even G2 HUD 렌더링 & 안경 텍스트 전송 ----------
-    // ---------- 문장 가리기(Cloze Masking) & 정답 보기 상태 (v1.0.81) ----------
+  // ---------- 문장 가리기(Cloze Masking) & 정답 보기 상태 ----------
   let maskLevel = localStorage.getItem("g2_mask_level") || "100";
   let isMaskRevealed = false;
 
@@ -1326,83 +1005,39 @@
     const s = sit.sentences[cursor];
     const rawSims = normSim(s.similar).slice(0, 1);
 
-    // 1. Pulse Blackout View
-    if (immersionMode === 'pulse' && immersionPhase === 'blackout') {
-      hud.innerHTML = `
-        <div class="h-top">
-          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
-          <span style="color:#34d399">🌙 암전 휴식 (${cursor + 1}/${sit.sentences.length})</span>
-        </div>
-        <div style="height:210px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px">
-          <div style="font-size:26px;letter-spacing:8px;color:#1e3a2b;opacity:0.8">· · ·</div>
-          <div style="font-size:12px;color:#2a8a57;opacity:0.7">🌙 안경 시야 확보 및 눈 휴식 중 (잠시 후 다음 문장 팝업)</div>
-        </div>
-        `;
-      return;
-    }
-
-    // 2. Chunk Streaming View
-    if (immersionMode === 'chunk' && immersionPhase === 'chunk') {
-      const curChunk = chunkWords[chunkIdx] || s.en;
-      hud.innerHTML = `
-        <div class="h-top">
-          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
-          <span style="color:#34d399">🔤 청크 (${chunkIdx + 1}/${chunkWords.length})</span>
-        </div>
-        <div style="height:210px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px">
-          ${s.trigger ? `<div style="font-size:13px;color:#64748b;margin-bottom:4px">👤 "${escapeHtml(s.trigger)}"${s.trigger_ko ? ` (${escapeHtml(s.trigger_ko)})` : ""}</div>` : ""}
-          <div style="font-size:30px;font-weight:800;color:#4dff9a;text-shadow:0 0 16px rgba(77,255,154,0.45);text-align:center;padding:0 24px;line-height:1.3">
-            ${escapeHtml(curChunk)}
+    // 표준 HUD 뷰 렌더링
+    if (s.dialogue && s.dialogue.length) {
+      // 4턴 대화형 HUD 렌더링 (8줄 이상 시 .h-scroll 상하 스크롤 보장)
+      const dialHtml = s.dialogue.map(item => {
+        const isB = (item.speaker === 'B');
+        const masked = isB ? maskSentence(item.en) : item.en;
+        const color = isB ? (!isMaskRevealed && maskLevel !== '100' ? '#fbbf24' : '#4dff9a') : '#94a3b8';
+        const speakerLabel = isB ? '💬 나 (B)' : '👤 상대방 (A)';
+        return `
+          <div style="margin-bottom:8px;padding:6px 10px;background:${isB ? 'rgba(77,255,154,0.07)' : 'rgba(255,255,255,0.04)'};border-radius:6px;border-left:3px solid ${isB ? '#34d399' : '#64748b'}">
+            <div style="font-size:11px;font-weight:700;color:${isB ? '#34d399' : '#94a3b8'};margin-bottom:2px">${speakerLabel}</div>
+            <div style="font-size:16px;font-weight:600;color:${color}">${escapeHtml(masked)}</div>
+            ${item.ko ? `<div style="font-size:12px;color:#9fe8bf;margin-top:2px">(${escapeHtml(item.ko)})</div>` : ''}
           </div>
-          <div style="font-size:11px;color:#2a8a57">시선 고정 청크 플래시</div>
-        </div>
         `;
-      return;
-    }
+      }).join("");
 
-    // 3. Pacing Trigger View
-    if (immersionMode === 'pacing' && immersionPhase === 'trigger') {
       hud.innerHTML = `
         <div class="h-top">
           <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
-          <span style="color:#fbbf24">⏱️ 질문 노출 (${cursor + 1}/${sit.sentences.length})</span>
+          <span style="display:flex;align-items:center;gap:6px">
+            ${maskLevel !== '100' ? `<span style="font-size:11px;color:${isMaskRevealed ? '#34d399' : '#fbbf24'}">${isMaskRevealed ? '👀 정답 공개' : '🧠 B(나) ' + maskLevel + '% 보이기'}</span>` : ''}
+            <span>${cursor + 1}/${sit.sentences.length}</span>
+          </span>
         </div>
         <div class="h-scroll">
-          <div style="font-size:16px;font-weight:700;color:#f8fafc;margin-bottom:12px;padding:8px 12px;background:rgba(255,255,255,0.05);border-radius:8px">
-            👤 "${escapeHtml(s.trigger || '상대방의 스몰톡 질문')}"${s.trigger_ko ? `<br><span style="font-size:13px;color:#94a3b8">(${escapeHtml(s.trigger_ko)})</span>` : ""}
-          </div>
-          <div style="padding:16px 12px;border:1px dashed #2a8a57;border-radius:8px;text-align:center;margin-top:10px">
-            <div style="font-size:14px;color:#2a8a57;font-weight:600">💭 1초 반사 답변을 뇌 속에서 떠올려보세요...</div>
-            <div style="font-size:11px;color:#1e3a2b;margin-top:4px">(2.5초 후 답변이 팝업됩니다)</div>
-          </div>
+          ${dialHtml}
+          ${s.tip ? `<div class="h-tip" style="margin-top:8px;padding:8px 10px;background:rgba(251,191,36,0.08);border-radius:6px;color:#fde68a;font-size:12px;line-height:1.4">💡 <b>실전 해설:</b> ${escapeHtml(s.tip)}</div>` : ''}
         </div>
-        `;
+      `;
       return;
     }
 
-    // 4. Zeigarnik Hint View
-    if (immersionMode === 'zeigarnik' && immersionPhase === 'hint') {
-      const words = (s.en || "").trim().split(/\s+/);
-      const hintWords = words.slice(0, Math.min(2, words.length)).join(" ");
-      hud.innerHTML = `
-        <div class="h-top">
-          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
-          <span style="color:#fbbf24">🕳️ 자이가르닉 힌트 (${cursor + 1}/${sit.sentences.length})</span>
-        </div>
-        <div class="h-scroll">
-          ${s.trigger ? `<div style="font-size:14px;color:#94a3b8;margin-bottom:8px;padding:3px 8px">👤 "${escapeHtml(s.trigger)}"${s.trigger_ko ? ` (${escapeHtml(s.trigger_ko)})` : ""}</div>` : ""}
-          <div class="h-line" style="padding:8px 10px;background:rgba(77,255,154,0.08);border-radius:8px">
-            <span class="en" style="font-size:20px;color:#4dff9a">💬 ${escapeHtml(hintWords)} <span style="opacity:0.35;letter-spacing:4px">_ _ _ _</span></span>
-          </div>
-          <div style="margin-top:10px;font-size:12px;color:#2a8a57;padding-left:8px">
-            💭 뒷부분을 뇌 속에서 마저 완성해 보세요...
-          </div>
-        </div>
-        `;
-      return;
-    }
-
-    // 5. Standard Full View
     let triggerHtml = "";
     if (s.trigger) {
       triggerHtml = `<div style="font-size:14px;color:#94a3b8;margin-bottom:4px;padding:3px 8px">👤 "${escapeHtml(s.trigger)}"${s.trigger_ko ? ` (${escapeHtml(s.trigger_ko)})` : ""}</div>`;
@@ -1417,12 +1052,11 @@
       return `<div class="h-sim" style="padding:2px 8px;color:${!isMaskRevealed && maskLevel !== '100' ? '#e2e8f0' : '#86efac'}">${escapeHtml(txt)}</div>`;
     }).join("");
 
-    const footInfo = immersionPlaying ? `[${MODE_NAMES[immersionMode]} · ${immersionSeconds}초 주기 작동 중]` : "💍 1번: 다음 문장 ▶ | 2번: 이전 문장 ◀";
-
     hud.innerHTML = `
       <div class="h-top">
         <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}</span>
         <span style="display:flex;align-items:center;gap:6px">
+          ${isAutoCycling ? `<span style="font-size:11px;color:#34d399">▶ ${cycleSeconds}s</span>` : ''}
           ${maskLevel !== '100' ? `<span style="font-size:11px;color:${isMaskRevealed ? '#34d399' : '#fbbf24'}">${isMaskRevealed ? '👀 정답 공개' : '🧠 ' + maskLevel + '% 보이기'}</span>` : ''}
           <span>${cursor + 1}/${sit.sentences.length}</span>
         </span>
@@ -1440,31 +1074,18 @@
   }
 
   function glassesSentenceText(t, sit, s, idx) {
-    if (immersionMode === 'pulse' && immersionPhase === 'blackout') {
-      return "· · ·\n(휴식 중)";
-    }
-    if (immersionMode === 'chunk' && immersionPhase === 'chunk') {
-      const curChunk = chunkWords[chunkIdx] || s.en;
-      return `[${t.name} > ${sit.title}]
+    if (s.dialogue && s.dialogue.length) {
+      const dialLines = s.dialogue.map(item => {
+        const isB = (item.speaker === 'B');
+        const enText = isB ? maskSentence(item.en) : item.en;
+        return `${item.speaker}: ${enText}${item.ko ? `\n   (${item.ko})` : ''}`;
+      });
 
->>>  ${curChunk}  <<<
-
-(${idx + 1}/${sit.sentences.length})`;
-    }
-    if (immersionMode === 'pacing' && immersionPhase === 'trigger') {
-      return `[${t.name} > ${sit.title} · ${idx + 1}/${sit.sentences.length}]
-👤 "${s.trigger || ''}"${s.trigger_ko ? ` (${s.trigger_ko})` : ""}
-
-💭 (1초 반사 답변 생각하기...)`;
-    }
-    if (immersionMode === 'zeigarnik' && immersionPhase === 'hint') {
-      const words = (s.en || "").trim().split(/\s+/);
-      const hintWords = words.slice(0, Math.min(2, words.length)).join(" ");
-      return `[${t.name} > ${sit.title}]
-👤 "${s.trigger || ''}"${s.trigger_ko ? ` (${s.trigger_ko})` : ""}
-💬 ${hintWords} ...
-
-💭 (문장 완성하기)`;
+      return [
+        `[${t.name} > ${sit.title} · ${idx + 1}/${sit.sentences.length}]`,
+        ...dialLines,
+        s.tip ? `💡 해설: ${s.tip}` : ""
+      ].filter(Boolean).join("\n");
     }
 
     const triggerLine = s.trigger ? `👤 "${s.trigger}"${s.trigger_ko ? ` (${s.trigger_ko})` : ""}` : "";
@@ -1512,64 +1133,40 @@
       renderSentencesHighlight();
       pushSentenceToGlasses();
 
-      clearTimeout(immersionTimer);
-      const sec = immersionSeconds || 15;
-      const sit = activeSituation();
-
-      // 노출 주기가 지나면 자동으로 다음 문장으로 이동 (다시 가림 상태로)
-      immersionTimer = setTimeout(() => {
-        isMaskRevealed = false;
-        if (sit && sit.sentences && sit.sentences.length > 0) {
-          cursor = (cursor + 1) % sit.sentences.length;
-        }
-        if (immersionPlaying && immersionMode !== 'manual') {
-          startImmersionStep();
-        } else {
-          renderHud();
-          renderSentencesHighlight();
-          scrollToActiveCard();
-          pushSentenceToGlasses();
-        }
-      }, sec * 1000);
+      if (isAutoCycling) {
+        scheduleNextCycle();
+      }
       return;
     }
 
-    // 2. 100% 다보이기 상태이거나 이미 정답이 공개된 상태: 다음 문장으로 즉시 이동
+    // 2. 100% 다보이기 상태이거나 이미 정답이 공개된 상태: 다음 문장으로 이동
     isMaskRevealed = false;
-    clearTimeout(immersionTimer);
-
-    if (immersionPlaying) {
-      clearTimeout(immersionTimer);
-      if (immersionMode !== 'manual' && (immersionPhase === 'trigger' || immersionPhase === 'hint' || immersionPhase === 'blackout')) {
-        immersionPhase = 'full';
-        renderHud();
-        const cfg = getImmersionTimings(immersionSeconds);
-        const sit = activeSituation();
-        immersionTimer = setTimeout(() => {
-          if (!immersionPlaying) return;
-          if (sit && sit.sentences) cursor = (cursor + 1) % sit.sentences.length;
-          isMaskRevealed = false;
-          startImmersionStep();
-        }, cfg.pacingReflex);
-      } else {
-        const sit = activeSituation();
-        if (sit && sit.sentences) cursor = (cursor + 1) % sit.sentences.length;
-        startImmersionStep();
-      }
-    } else {
-      nextSentence(1);
+    const sit = activeSituation();
+    if (sit && sit.sentences && sit.sentences.length > 0) {
+      cursor = (cursor + 1) % sit.sentences.length;
+      renderHud();
+      renderSentencesHighlight();
+      scrollToActiveCard();
+      pushSentenceToGlasses();
+    }
+    if (isAutoCycling) {
+      scheduleNextCycle();
     }
   }
 
   function handleR1DoubleTap() {
     isMaskRevealed = false;
-    clearTimeout(immersionTimer);
-    if (immersionPlaying) {
-      const sit = activeSituation();
-      if (sit && sit.sentences) cursor = (cursor - 1 + sit.sentences.length) % sit.sentences.length;
-      startImmersionStep();
-    } else {
-      nextSentence(-1);
+    const sit = activeSituation();
+    if (sit && sit.sentences && sit.sentences.length > 0) {
+      const n = sit.sentences.length;
+      cursor = (cursor - 1 + n) % n;
+      renderHud();
+      renderSentencesHighlight();
+      scrollToActiveCard();
+      pushSentenceToGlasses();
+    }
+    if (isAutoCycling) {
+      scheduleNextCycle();
     }
   }
 
@@ -1718,11 +1315,37 @@
     try {
       const ctx = getSmallTalkContext();
       const existing = (sit.sentences || []).map(s => `"${s.en}"`).slice(-10);
-      const prompt = `너는 영어 왕초보 한국인 학습자를 위한 다정하고 명쾌한 원어민 실전 스몰톡(Small Talk) 코치다.
+      const currentLevel = sit.level || "중급";
+      let levelSpecificPrompt = "";
+      if (currentLevel === "초급") {
+        levelSpecificPrompt = `
+[초급(Beginner) 수준 규격 - 엄격 적용]
+- 어휘: 중학교 기초 800단어 이내의 직관적이고 쉬운 기초 일상 어휘만 사용할 것.
+- 문장 길이: 각 발화당 3~6단어의 매우 짧고 명확한 단문 위주.
+- 문법/표현: 직설적이고 명확한 기본 시제(현재/단순과거), can/will/do 등 기초 조동사 중심.
+- 대화 스타일: 부담 없이 툭툭 던지고 즉시 알아들을 수 있는 기초 스몰톡.`;
+      } else if (currentLevel === "고급") {
+        levelSpecificPrompt = `
+[고급(Advanced) 수준 규격 - 엄격 적용]
+- 어휘: 세련된 원어민 관용구(Idioms), 지적이고 세련된 비즈니스/소셜 어휘, 미묘한 뉘앙스를 담은 표현.
+- 문장 길이: 각 발화당 12~18단어 이상의 유려하고 완성도 높은 원어민식 복합 문장.
+- 문법/표현: 완곡어법(would/could have p.p., tend to, might as well), 분사구문, 세련된 반어/공감/제안 구문.
+- 대화 스타일: 비즈니스 네트워킹, 글로벌 미팅, 와인 파티, 심도 있는 토론에서도 빛나는 품격 있는 원어민 스몰톡.`;
+      } else {
+        // 중급 (기본)
+        levelSpecificPrompt = `
+[중급(Intermediate) 수준 규격 - 엄격 적용]
+- 어휘: 실전 원어민 구동사(phrasal verbs: catch up, figure out, end up, hang out 등) 및 매끄러운 연결어.
+- 문장 길이: 각 발화당 7~12단어의 자연스럽게 이어지는 복문 및 구어체 문장.
+- 문법/표현: 현재완료, 진행형, 가정법 조건문, 구체적인 이유나 감정을 덧붙이는 표현.
+- 대화 스타일: 어색함 없이 부드럽게 티키타카를 주고받으며 대화를 풍성하게 이어가는 현실적인 일상/직장 스몰톡.`;
+      }
+
+      const prompt = `너는 한국인 학습자를 위한 현실감 넘치는 원어민 실전 스몰톡(Small Talk) 코치다.
 대주제: "${t.name}"
 세부상황: "${sit.title}"
-학습 난이도: ${sit.level}
-${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")}` : ""}
+학습 난이도: ${currentLevel}
+${existing.length ? `이미 있는 대화(중복 금지): ${existing.join(" / ")}` : ""}
 
 [현재 현실 컨텍스트]
 - 오늘 일시: ${ctx.dateStr} (${ctx.dayName}, ${ctx.isWeekend})
@@ -1731,46 +1354,72 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
 ※ 지침: 위의 오늘 요일, 시간대(오전/오후/저녁/주말), 날씨/계절에 어울리는 자연스러운 일상 안부와 현실적인 스몰톡 티키타카를 대화에 적극 녹여낼 것!
 
 [핵심 생성 규칙 - 100% 필수 준수]
-1. [쉬운 단어 & 간단한 문장]:
-   - 중학교 기초 수준의 자주 쓰이는 일상 필수 단어 위주로 작성하라.
-   - 문장은 4~7단어 내외로 짧고 간결하며, 입에 착 붙는 자연스러운 구어체여야 한다. 어려운 문어체나 현학적인 어휘는 절대 금지!
-2. [스몰톡 티키타카]:
-   - 외국인이 먼저 건네는 쉽고 친근한 인사/질문(trigger)과 내가 1초 만에 반사적으로 받아치는 쉬운 답변(en) ${count}개 세트를 만들어라.
-3. [다른 표현은 딱 1개만!]:
-   - 학습자의 암기 부담을 덜기 위해 'similar' 배열에는 같은 상황에서 쓸 수 있는 가장 유용하고 쉬운 대체 표현 딱 1개만 포함하라.
-4. [초보자용 문법·숙어 해설 (tip)]:
-   - 단순 조언이 아닌, 초보자가 바로 이해할 수 있는 핵심 문법 포인트, 자주 쓰이는 숙어(Idiom), 또는 만능 문장 패턴(예: "be going to ~할 예정이다 패턴", "How's it going? 일상 안부 숙어")을 친절하게 1~2줄로 명쾌하게 설명하라.
+1. [실전 4턴 티키타카 구조]:
+   - 각 세트는 반드시 [A(상대방) -> B(나) -> A(상대방) -> B(나)] 총 4턴의 현실적인 스몰톡 대화로 구성된다.
+   - A: 상대방이 먼저 건네는 상황 맞춤 인사/질문/말
+   - B: 내가 맞받아치는 자연스러운 리액션 또는 대답
+   - A: 상대방이 내 말에 호응하며 이어가는 추가 질문/호응
+   - B: 내가 대화를 유쾌하게 이어가거나 마무리하는 마지막 한마디
+2. [난이도별 수준 및 문장 길이 규격 철저 준수]:
+${levelSpecificPrompt}
+3. [풍부하고 깊이 있는 종합 실전 해설 (tip) 필수]:
+   - 단순한 한두 줄 요약은 절대 금지합니다.
+   - 아래 3가지 요소를 반드시 포함하여 실전에서 바로 응용할 수 있는 깊이 있는 해설(4~6줄 분량)을 정성껏 작성하라:
+     1) 핵심 표현/구동사/이디엄의 의미 및 원어민 특유의 말맛/뉘앙스
+     2) 문법·패턴 포인트 (왜 이 시제나 표현을 썼는지, 주의할 발음/억양/연음 팁)
+     3) 실전 응용 팁 (비슷한 다른 상황에서 단어만 바꿔 바로 써먹을 수 있는 변형 패턴 예시)
 
-각 항목마다 반드시 아래 필드를 포함해 JSON 배열로 반환하라:
-- trigger: 외국인이 먼저 건네는 쉽고 자연스러운 일상 스몰톡 첫마디 (영어, 쉬운 단어)
-- trigger_ko: 외국인의 첫마디/질문에 대한 친근하고 자연스러운 한국어 번역 뜻
-- en: 내가 1초 만에 맞받아치는 가장 쉽고 자연스러운 짧은 대답 (영어, 4~7단어 내외)
-- ko: 내 대답의 친근한 한국어 뜻/뉘앙스
-- similar: 같은 상황에서 쓸 수 있는 쉬운 대체 표현 딱 1개 [{"en":"...","ko":"..."}]
-- tip: 초보자를 위한 핵심 문법, 숙어, 패턴 해설 (친절한 1~2줄 설명)
+각 항목마다 반드시 아래 JSON 구조로 ${count}개 세트를 배열로 반환하라:
+[
+  {
+    "dialogue": [
+      { "speaker": "A", "en": "상대방 1차 발화 영어", "ko": "자연스러운 한국어 뜻" },
+      { "speaker": "B", "en": "나의 1차 답변 영어 (수준별 문장길이 준수)", "ko": "자연스러운 한국어 뜻" },
+      { "speaker": "A", "en": "상대방 2차 발화 영어", "ko": "자연스러운 한국어 뜻" },
+      { "speaker": "B", "en": "나의 2차 마무리 영어 (수준별 문장길이 준수)", "ko": "자연스러운 한국어 뜻" }
+    ],
+    "tip": "1) 핵심 표현/뉘앙스, 2) 문법·패턴 및 억양 팁, 3) 실전 변형 응용 패턴이 상세히 담긴 4~6줄 종합 해설"
+  }
+]
 
-결과는 오직 JSON 배열만 출력하라.`;
+결과는 마크다운 없이 오직 유효한 JSON 배열만 출력하라.`;
       let items = await callModel(prompt);
       if (!Array.isArray(items)) items = Array.isArray(items?.items) ? items.items : [];
       const clean = items.map(x => {
-        let trig = String(x.trigger || "").trim();
-        let trigKo = String(x.trigger_ko || x.triggerKo || x.trigger_kr || "").trim();
-        if (!trigKo) {
-          const m = trig.match(/^(.*?)\s*[\(（]([가-힣\s\?\!\.\,\~]+)[\)）]$/);
-          if (m) {
-            trig = m[1].trim();
-            trigKo = m[2].trim();
-          }
+        let dialogue = [];
+        if (Array.isArray(x.dialogue)) {
+          dialogue = x.dialogue.map(d => ({
+            speaker: String(d.speaker || "A").toUpperCase(),
+            en: String(d.en || "").trim(),
+            ko: String(d.ko || "").trim()
+          })).filter(d => d.en);
         }
+
+        // 구버전(단일 1문답) 형식으로 응답된 경우 안전한 4턴/2턴 변환
+        if (!dialogue.length && x.en) {
+          const trig = String(x.trigger || "").trim();
+          const trigKo = String(x.trigger_ko || x.triggerKo || "").trim();
+          const bEn = String(x.en || "").trim();
+          const bKo = String(x.ko || "").trim();
+          if (trig) dialogue.push({ speaker: "A", en: trig, ko: trigKo });
+          dialogue.push({ speaker: "B", en: bEn, ko: bKo });
+        }
+
+        // 하위 호환성을 위한 1문답 fallback 속성 보존
+        const firstA = dialogue.find(d => d.speaker === "A") || dialogue[0] || { en: "", ko: "" };
+        const firstB = dialogue.find(d => d.speaker === "B") || dialogue[1] || dialogue[0] || { en: "", ko: "" };
+
         return {
-          trigger: trig,
-          trigger_ko: trigKo,
-          en: String(x.en || "").trim(),
-          ko: String(x.ko || "").trim(),
+          id: uid(),
+          dialogue: dialogue,
+          trigger: firstA.en,
+          trigger_ko: firstA.ko,
+          en: firstB.en,
+          ko: firstB.ko,
           tip: String(x.tip || x.grammar || x.idiom || x.explanation || "").trim(),
-          similar: normSim(x.similar).slice(0, 1)
+          similar: Array.isArray(x.similar) ? normSim(x.similar).slice(0, 1) : []
         };
-      }).filter(x => x.en);
+      }).filter(x => (x.dialogue && x.dialogue.length) || x.en);
       if (!clean.length) throw new Error("문장을 생성하지 못했습니다.");
       if (!append) sit.sentences = [];
       if (!sit.sentences) sit.sentences = [];
@@ -1799,7 +1448,7 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
       $("btnGen").style.opacity = (busy || !hasSit) ? "0.6" : "1";
     }
     $("btnClear").disabled = !hasSents;
-    if ($("btnImmersionPlay")) $("btnImmersionPlay").disabled = !hasSents;
+    if ($("btnAutoCycle")) $("btnAutoCycle").disabled = !hasSents;
   }
 
   // ---------- 설정 팝업 ----------
@@ -1884,66 +1533,26 @@ ${existing.length ? `이미 있는 문장(중복 금지): ${existing.join(" / ")
   $("btnR1Single").onclick = handleR1SingleTap;
   $("btnR1Double").onclick = handleR1DoubleTap;
 
-  // 시각 몰입 모드 바인딩
-  loadModeSpeeds();
-  syncSpeedDropdowns();
+  // 📚 공부방법 & 자동 순환 이벤트 바인딩
+  const btnCycle = $("btnAutoCycle");
+  if (btnCycle) {
+    btnCycle.onclick = toggleAutoCycle;
+  }
 
-  $("btnModeManual").onclick = () => setImmersionMode('manual');
-  $("btnModePacing").onclick = () => setImmersionMode('pacing');
-  $("btnModeZeigarnik").onclick = () => setImmersionMode('zeigarnik');
-  $("btnModePulse").onclick = () => setImmersionMode('pulse');
-  $("btnModeChunk").onclick = () => setImmersionMode('chunk');
-
-  $("btnImmersionPlay").onclick = toggleImmersionPlay;
-
-  // 상단 퀵 노출 주기 선택 (현재 모드 속도 동기화)
-  $("selImmersionSeconds").onchange = (e) => {
-    const val = parseInt(e.target.value, 10) || 15;
-    immersionSeconds = val;
-    if (immersionMode !== 'manual' && modeSpeeds[immersionMode] !== undefined) {
-      modeSpeeds[immersionMode] = val;
-      saveModeSpeeds();
-      syncSpeedDropdowns();
-    }
-    updateImmersionControls();
-    if (immersionPlaying && immersionMode !== 'manual') {
-      startImmersionStep();
-    }
-  };
-
-  // 4대 모드별 개별 속도 드롭다운 바인딩
-  function bindModeSpeedSelect(id, modeKey) {
-    const el = $(id);
-    if (!el) return;
-    el.onchange = (e) => {
+  const selSec = $("selCycleSeconds");
+  if (selSec) {
+    selSec.value = String(cycleSeconds);
+    selSec.onchange = (e) => {
       const val = parseInt(e.target.value, 10) || 15;
-      modeSpeeds[modeKey] = val;
-      saveModeSpeeds();
-      if (immersionMode === modeKey) {
-        immersionSeconds = val;
-        if ($("selImmersionSeconds")) $("selImmersionSeconds").value = String(val);
-        updateImmersionControls();
-        if (immersionPlaying) startImmersionStep();
+      cycleSeconds = val;
+      localStorage.setItem("g2_cycle_seconds", String(cycleSeconds));
+      updateCycleControls();
+      if (isAutoCycling) {
+        scheduleNextCycle();
       }
     };
   }
 
-  bindModeSpeedSelect("selSpeedPacing", "pacing");
-  bindModeSpeedSelect("selSpeedZeigarnik", "zeigarnik");
-  bindModeSpeedSelect("selSpeedPulse", "pulse");
-  bindModeSpeedSelect("selSpeedChunk", "chunk");
-
-  // 초기값 복원 버튼
-  $("btnResetSpeeds").onclick = () => {
-    modeSpeeds = { ...DEFAULT_MODE_SPEEDS };
-    saveModeSpeeds();
-    syncSpeedDropdowns();
-    if (immersionMode !== 'manual') {
-      immersionSeconds = modeSpeeds[immersionMode];
-      updateImmersionControls();
-      if (immersionPlaying) startImmersionStep();
-    }
-  };
 
   $("btnSettings").onclick = () => openSettings(true);
   $("btnCloseSettings").onclick = () => openSettings(false);
