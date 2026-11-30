@@ -2,7 +2,7 @@
   "edition": "202601",
   "package_id": "com.personal.g2englishcoach",
   "name": "G2 English Coach",
-  "version": "1.0.96",
+  "version": "1.0.98",
   "description": "Even G2 스마트안경 전용 실전 스몰톡 코치: 첫 문장(외국인 첫마디) 한글 번역 () 전면 탑재 (v1.0.88)",
   "entrypoint": "index.html",
   "min_sdk_version": "0.1.0",

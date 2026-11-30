@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.0.96</title>
+<title>Even G2 English Coach v1.0.98</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.96</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.98</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -173,6 +173,13 @@
           <span id="studyStatusBadge" style="background:#1e293b;color:#94a3b8;font-size:11px;padding:3px 8px;border-radius:12px">💍 수동 학습 중</span>
         </div>
         <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:5px" title="문장 노출 순서 선택 (순차적 vs 랜덤)">
+            <span style="color:#e2e8f0;font-weight:600">🎲 순서:</span>
+            <select id="selPlayOrder" style="padding:4px 8px;font-size:12px;font-weight:600;background:#131a2a;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
+              <option value="seq" selected>순서대로 (1➔5➔1)</option>
+              <option value="random">랜덤보기 (무작위 셔플)</option>
+            </select>
+          </label>
           <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:5px" title="영어 문장을 부분 가려 머릿속 능동 회상 유도">
             <span style="color:#e2e8f0;font-weight:600">🧠 문장 가리기:</span>
             <select id="selMaskLevel" style="padding:4px 8px;font-size:12px;font-weight:600;background:#131a2a;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
@@ -952,7 +959,8 @@
       isMaskRevealed = false;
       const sit = activeSituation();
       if (sit && sit.sentences && sit.sentences.length > 0) {
-        cursor = (cursor + 1) % sit.sentences.length;
+        if (playOrder === 'random') navHistory.push(cursor);
+        cursor = getNextSentenceIndex(cursor, sit.sentences.length, true);
         renderHud();
         renderSentencesHighlight();
         scrollToActiveCard();
@@ -991,6 +999,8 @@
   // ---------- 문장 가리기(Cloze Masking) & 정답 보기 상태 ----------
   let maskLevel = localStorage.getItem("g2_mask_level") || "100";
   let isMaskRevealed = false;
+  let playOrder = localStorage.getItem("g2_play_order") || "seq"; // "seq" or "random"
+  let navHistory = []; // 랜덤 모드 시 이전 문장 되돌아가기용 히스토리 스택
 
   function tokenize(text) {
     const regex = /([a-zA-Z0-9]+(?:['’][a-zA-Z0-9]+)?|[^\s\w]+|\s+)/g;
@@ -1173,13 +1183,45 @@
     window.G2.show(glassesSentenceText(t, sit, sit.sentences[cursor], cursor));
   }
 
+  function getNextSentenceIndex(current, total, isForward) {
+    if (total <= 1) return 0;
+    if (playOrder === 'random') {
+      if (isForward) {
+        // 랜덤: 현재 인덱스와 다른 인덱스를 무작위 추첨
+        let nextIdx = current;
+        let attempts = 0;
+        while (nextIdx === current && attempts < 10) {
+          nextIdx = Math.floor(Math.random() * total);
+          attempts++;
+        }
+        if (nextIdx === current) nextIdx = (current + 1) % total;
+        return nextIdx;
+      } else {
+        // 뒤로가기: 이전 방문 기록이 있으면 pop, 없으면 앞 번호 순환
+        if (navHistory.length > 0) {
+          return navHistory.pop();
+        }
+        return (current - 1 + total) % total;
+      }
+    }
+    // 순차적 순환: 5/5에서 1번 터치 시 1/5로 순환 (0 -> 1 -> ... -> total-1 -> 0)
+    if (isForward) {
+      return (current + 1) % total;
+    } else {
+      return (current - 1 + total) % total;
+    }
+  }
+
   function nextSentence(step) {
     isMaskRevealed = false;
     const sit = activeSituation();
     if (!sit || !sit.sentences || !sit.sentences.length) return;
     const n = sit.sentences.length;
-    // 맨 밑/맨 위 끝점 고정 (Clamp): 맨 밑에서 더 내리더라도 맨 위로 올라가지 않고 그대로 유지
-    cursor = Math.max(0, Math.min(n - 1, cursor + step));
+    const isForward = step >= 0;
+    if (isForward && playOrder === 'random') {
+      navHistory.push(cursor);
+    }
+    cursor = getNextSentenceIndex(cursor, n, isForward);
     r1ShowDetail = false;
     renderHud();
     renderSentencesHighlight();
@@ -1187,7 +1229,7 @@
     pushSentenceToGlasses();
   }
 
-  // ---------- R1 링 제스처 핸들러 (v1.0.76: 시각 몰입 제어 최적화) ----------
+  // ---------- R1 링 제스처 핸들러 (v1.0.97: 5/5 -> 1/5 순환 루프 & 랜덤보기) ----------
   function handleR1SingleTap() {
     // 1. 문장 가리기 모드에서 아직 정답이 안 열렸을 때: 1번 터치는 [정답 즉시 보기]
     if (maskLevel !== '100' && !isMaskRevealed) {
@@ -1202,14 +1244,14 @@
       return;
     }
 
-    // 2. 100% 다보이기 상태이거나 이미 정답이 공개된 상태: 다음 문장으로 이동
-    // [핵심 요구사항] 맨 밑인 상태에서 스크롤을 더 내리더라도 맨 위로 올라가지 않고 그대로 유지!
+    // 2. 100% 다보이기 상태이거나 이미 정답이 공개된 상태: 다음 문장으로 이동 (5/5 -> 1/5 루프 & 랜덤)
     isMaskRevealed = false;
     const sit = activeSituation();
     if (sit && sit.sentences && sit.sentences.length > 0) {
-      if (cursor < sit.sentences.length - 1) {
-        cursor = cursor + 1;
+      if (playOrder === 'random') {
+        navHistory.push(cursor);
       }
+      cursor = getNextSentenceIndex(cursor, sit.sentences.length, true);
       renderHud();
       renderSentencesHighlight();
       scrollToActiveCard();
@@ -1221,13 +1263,11 @@
   }
 
   function handleR1DoubleTap() {
-    // 이전 문장 이동: 맨 위(0)인 상태에서 더 올리더라도 맨 끝으로 가지 않고 그대로 0 유지
+    // 이전 문장 이동: 1/5에서 2번 터치 시 5/5로 순환, 랜덤 시 이전 기록 복귀
     isMaskRevealed = false;
     const sit = activeSituation();
     if (sit && sit.sentences && sit.sentences.length > 0) {
-      if (cursor > 0) {
-        cursor = cursor - 1;
-      }
+      cursor = getNextSentenceIndex(cursor, sit.sentences.length, false);
       renderHud();
       renderSentencesHighlight();
       scrollToActiveCard();
@@ -1445,7 +1485,20 @@ ${existing.length ? `이미 있는 대화(중복 금지): ${existing.join(" / ")
    - B: 내가 대화를 유쾌하게 이어가거나 마무리하는 마지막 한마디
 2. [난이도별 수준 및 문장 길이 규격 철저 준수]:
 ${levelSpecificPrompt}
-3. [문장 분석형 실전 알맹이 해설 (tip) 규격 - 사족/고정제목 전면 금지, 유동적 N개(최소 3개 이상)]:
+3. [★한글 번역(ko) 절대 원칙: 영어식 직독직해 (어순 1:1 매핑)★]:
+   - ★한국식 매끄러운 의역 절대 금지★! 영어를 뒤에서부터 거꾸로 읽어 짜깁기한 의역은 초보자의 영어 사고 매핑을 방해하므로 엄격히 금지함.
+   - 반드시 **영어 어순 그대로 앞에서부터 끊어 읽는 '영어 사고 직독직해'** 방식으로 한국어 뜻을 제공하라!
+   - 단어와 구의 의미가 영어 어순과 1:1로 정직하게 매핑되어야 한다.
+   - [직독직해 번역 모범 예시]:
+     * EN: "It is cold outside, so please go home soon."
+       -> KO (직독직해): "밖이 추워요, 그러니까 제발 집에 가세요 곧." (X 의역 금지: "밖이 추우니 얼른 집에 가세요")
+     * EN: "Yes, I need to finish this report tonight."
+       -> KO (직독직해): "네, 나 끝내야 해요 이 보고서를 오늘 밤에." (X 의역 금지: "네, 오늘 밤에 이 보고서를 끝내야 해요")
+     * EN: "Working late tonight, aren't you?"
+       -> KO (직독직해): "일하네요 늦게 오늘 밤, 그렇지 않나요?" (X 의역 금지: "오늘 밤 야근하시나 봐요?")
+     * EN: "Are you free this weekend?"
+       -> KO (직독직해): "너 시간 있니 이번 주말에?" (X 의역 금지: "이번 주말에 한가해요?")
+4. [문장 분석형 실전 알맹이 해설 (tip) 규격 - 사족/고정제목 전면 금지, 유동적 N개(최소 3개 이상)]:
    - ★절대 금지 1★: "야근하는 동료를 걱정하며~", "다정하게~" 같은 뻔한 상황/감정 묘사나 사족 설명은 100% 완전 배제할 것!
    - ★절대 금지 2 (화면 공간 절약)★: "1) 핵심 패턴·문법:", "2) 단어·숙어 조합:", "3) 1초 응용 패턴:" 같은 고정 카테고리 제목 텍스트를 절대로 붙이지 말 것! 작은 안경 화면 절약을 위해 번호 바로 뒤에 '알맹이 내용'만 직결하라!
    - ★유동적 해설 개수 (최소 3개 이상)★: 딱 3개로 틀에 박히게 제한하지 말고, 생성된 4턴 대화 속 문장들에 들어간 알짜배기 배울 점(문법 조립, 구동사, 단어 결합, 필수 표현, 1초 응용 등)을 대화 내용에 맞게 필요한 만큼 유동적으로(최소 3개 이상, 3~5개 등) 모두 제공하라.
@@ -1460,10 +1513,10 @@ ${levelSpecificPrompt}
 [
   {
     "dialogue": [
-      { "speaker": "A", "en": "상대방 1차 발화 영어", "ko": "자연스러운 한국어 뜻" },
-      { "speaker": "B", "en": "나의 1차 답변 영어 (수준별 문장길이 준수)", "ko": "자연스러운 한국어 뜻" },
-      { "speaker": "A", "en": "상대방 2차 발화 영어", "ko": "자연스러운 한국어 뜻" },
-      { "speaker": "B", "en": "나의 2차 마무리 영어 (수준별 문장길이 준수)", "ko": "자연스러운 한국어 뜻" }
+      { "speaker": "A", "en": "상대방 1차 발화 영어", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
+      { "speaker": "B", "en": "나의 1차 답변 영어 (수준별 문장길이 준수)", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
+      { "speaker": "A", "en": "상대방 2차 발화 영어", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
+      { "speaker": "B", "en": "나의 2차 마무리 영어 (수준별 문장길이 준수)", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" }
     ],
     "tip": "1) need to + 동사원형 = ~해야 한다 (need to finish: 끝내야 한다)\n2) in ten minutes = 10분 뒤에 (in + 시간 = ~후에)\n3) Working late tonight, aren't you? = 부가의문문 (그렇지 않아요?)\n4) I need to leave now. (나 지금 가야 해)"
   }
@@ -1603,6 +1656,16 @@ ${levelSpecificPrompt}
 
   if ($("btnGen")) $("btnGen").onclick = () => generate(true);
   $("btnClear").onclick = clearTopicSentences;
+
+  const selOrder = $("selPlayOrder");
+  if (selOrder) {
+    selOrder.value = playOrder;
+    selOrder.onchange = () => {
+      playOrder = selOrder.value;
+      localStorage.setItem("g2_play_order", playOrder);
+      navHistory = [];
+    };
+  }
 
   const selMask = $("selMaskLevel");
   if (selMask) {
