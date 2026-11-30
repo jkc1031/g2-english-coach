@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.0.98</title>
+<title>Even G2 English Coach v1.0.99</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.98</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.99</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -178,6 +178,13 @@
             <select id="selPlayOrder" style="padding:4px 8px;font-size:12px;font-weight:600;background:#131a2a;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
               <option value="seq" selected>순서대로 (1➔5➔1)</option>
               <option value="random">랜덤보기 (무작위 셔플)</option>
+            </select>
+          </label>
+          <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:5px" title="영어와 한글의 표시 순서 선택 (기본: 영어 먼저 vs 반대: 한글 먼저)">
+            <span style="color:#e2e8f0;font-weight:600">🔄 순서:</span>
+            <select id="selDisplayOrder" style="padding:4px 8px;font-size:12px;font-weight:600;background:#131a2a;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
+              <option value="en_ko" selected>기본 (영어 ➔ 한글)</option>
+              <option value="ko_en">반대 (한글 ➔ 영어)</option>
             </select>
           </label>
           <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:5px" title="영어 문장을 부분 가려 머릿속 능동 회상 유도">
@@ -771,11 +778,16 @@
           const border = isB ? '#059669' : '#334155';
           const textColor = isB ? '#34d399' : '#cbd5e1';
           const speakerName = isB ? '💬 나 (B)' : '👤 상대방 (A)';
+
+          const enLine = `<div class="${isB ? 'st-dial-b' : ''}" style="font-size:14px;font-weight:600;color:${textColor}">${escapeHtml(masked)}</div>`;
+          const koLine = item.ko ? `<div style="font-size:12px;color:${displayOrder === 'ko_en' ? '#fde047' : '#94a3b8'};font-weight:${displayOrder === 'ko_en' ? '600' : '400'};margin:${displayOrder === 'ko_en' ? '0 0 3px 0' : '2px 0 0 0'}">(${escapeHtml(item.ko)})</div>` : '';
+
+          const contentHtml = (displayOrder === 'ko_en') ? `${koLine}${enLine}` : `${enLine}${koLine}`;
+
           return `
             <div style="padding:6px 10px;margin-bottom:6px;background:${bg};border:1px solid ${border};border-radius:6px">
               <div style="font-size:11px;font-weight:700;color:${textColor};margin-bottom:2px">${speakerName}</div>
-              <div class="${isB ? 'st-dial-b' : ''}" style="font-size:14px;font-weight:600;color:${textColor}">${escapeHtml(masked)}</div>
-              ${item.ko ? `<div style="font-size:12px;color:#94a3b8;margin-top:2px">(${escapeHtml(item.ko)})</div>` : ''}
+              ${contentHtml}
             </div>
           `;
         }).join("");
@@ -801,12 +813,21 @@
         }).join("");
         const tipHtml = formatTipHtml(s.tip, false);
         
+        const singleTriggerHtml = s.trigger ? (
+          displayOrder === 'ko_en'
+            ? `<div class="st-trigger">👤 <b>상대방:</b> ${s.trigger_ko ? `<span style="color:#fde047;font-size:12px;font-weight:600">(${escapeHtml(s.trigger_ko)})</span> ` : ""} "${escapeHtml(s.trigger)}"</div>`
+            : `<div class="st-trigger">👤 <b>상대방:</b> "${escapeHtml(s.trigger)}"${s.trigger_ko ? ` <span style="color:#94a3b8;font-size:12px;font-weight:400">(${escapeHtml(s.trigger_ko)})</span>` : ""}</div>`
+        ) : "";
+
+        const singleReplyHtml = `<div class="st-reply">💬 ${escapeHtml(maskedReply)}</div>`;
+        const singleKoHtml = s.ko ? `<div class="st-ko" style="color:${displayOrder === 'ko_en' ? '#fde047' : '#94a3b8'};font-weight:${displayOrder === 'ko_en' ? '600' : '400'}">(${escapeHtml(s.ko)})</div>` : "";
+        const singleContentHtml = (displayOrder === 'ko_en') ? `${singleKoHtml}${singleReplyHtml}` : `${singleReplyHtml}${singleKoHtml}`;
+
         d.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
             <div style="flex:1;min-width:0;max-height:280px;overflow-y:auto;padding-right:4px">
-              ${s.trigger ? `<div class="st-trigger">👤 <b>상대방:</b> "${escapeHtml(s.trigger)}"${s.trigger_ko ? ` <span style="color:#94a3b8;font-size:12px;font-weight:400">(${escapeHtml(s.trigger_ko)})</span>` : ""}</div>` : ""}
-              <div class="st-reply">💬 ${escapeHtml(maskedReply)}</div>
-              ${s.ko ? `<div class="st-ko">(${escapeHtml(s.ko)})</div>` : ""}
+              ${singleTriggerHtml}
+              ${singleContentHtml}
             </div>
             <div class="row" style="gap:4px;flex-shrink:0">
               <button class="st-del" title="이 문장 삭제" style="padding:4px 8px;font-size:12px">🗑️</button>
@@ -1001,6 +1022,7 @@
   let isMaskRevealed = false;
   let playOrder = localStorage.getItem("g2_play_order") || "seq"; // "seq" or "random"
   let navHistory = []; // 랜덤 모드 시 이전 문장 되돌아가기용 히스토리 스택
+  let displayOrder = localStorage.getItem("g2_display_order") || "en_ko"; // "en_ko" or "ko_en" 
 
   function tokenize(text) {
     const regex = /([a-zA-Z0-9]+(?:['’][a-zA-Z0-9]+)?|[^\s\w]+|\s+)/g;
@@ -1083,11 +1105,16 @@
         const masked = isB ? maskSentence(item.en) : item.en;
         const color = isB ? (!isMaskRevealed && maskLevel !== '100' ? '#fbbf24' : '#4dff9a') : '#94a3b8';
         const speakerLabel = isB ? '💬 나 (B)' : '👤 상대방 (A)';
+
+        const enBlock = `<div style="font-size:16px;font-weight:600;color:${color}">${escapeHtml(masked)}</div>`;
+        const koBlock = item.ko ? `<div style="font-size:12px;color:${displayOrder === 'ko_en' ? '#fde047' : '#9fe8bf'};font-weight:${displayOrder === 'ko_en' ? '600' : '400'};margin:${displayOrder === 'ko_en' ? '0 0 3px 0' : '2px 0 0 0'}">(${escapeHtml(item.ko)})</div>` : '';
+
+        const bodyBlock = (displayOrder === 'ko_en') ? `${koBlock}${enBlock}` : `${enBlock}${koBlock}`;
+
         return `
           <div style="margin-bottom:8px;padding:6px 10px;background:${isB ? 'rgba(77,255,154,0.07)' : 'rgba(255,255,255,0.04)'};border-radius:6px;border-left:3px solid ${isB ? '#34d399' : '#64748b'}">
             <div style="font-size:11px;font-weight:700;color:${isB ? '#34d399' : '#94a3b8'};margin-bottom:2px">${speakerLabel}</div>
-            <div style="font-size:16px;font-weight:600;color:${color}">${escapeHtml(masked)}</div>
-            ${item.ko ? `<div style="font-size:12px;color:#9fe8bf;margin-top:2px">(${escapeHtml(item.ko)})</div>` : ''}
+            ${bodyBlock}
           </div>
         `;
       }).join("");
@@ -1133,8 +1160,10 @@
       </div>
       <div class="h-scroll">
         ${triggerHtml}
-        ${reflexHtml}
-        ${s.ko ? `<div class="h-ko" style="padding-left:8px">(${escapeHtml(s.ko)})</div>` : ""}
+        ${displayOrder === 'ko_en'
+          ? (s.ko ? `<div class="h-ko" style="padding-left:8px;color:#fde047;font-weight:600">(${escapeHtml(s.ko)})</div>` : "") + reflexHtml
+          : reflexHtml + (s.ko ? `<div class="h-ko" style="padding-left:8px">(${escapeHtml(s.ko)})</div>` : "")
+        }
         <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #2d4f3b">
           ${simsHtml}
         </div>
@@ -1150,7 +1179,11 @@
       const dialLines = s.dialogue.map(item => {
         const isB = (item.speaker === 'B');
         const enText = isB ? maskSentence(item.en) : item.en;
-        return `${item.speaker}: ${enText}${item.ko ? `\n   (${item.ko})` : ''}`;
+        if (displayOrder === 'ko_en') {
+          return `${item.speaker}: ${item.ko ? `(${item.ko})\n   ` : ''}${enText}`;
+        } else {
+          return `${item.speaker}: ${enText}${item.ko ? `\n   (${item.ko})` : ''}`;
+        }
       });
 
       return [
@@ -1160,15 +1193,27 @@
       ].filter(Boolean).join("\n");
     }
 
-    const triggerLine = s.trigger ? `👤 "${s.trigger}"${s.trigger_ko ? ` (${s.trigger_ko})` : ""}` : "";
+    const triggerLine = s.trigger ? (
+      displayOrder === 'ko_en'
+        ? `👤 ${s.trigger_ko ? `(${s.trigger_ko}) ` : ""} "${s.trigger}"`
+        : `👤 "${s.trigger}"${s.trigger_ko ? ` (${s.trigger_ko})` : ""}`
+    ) : "";
+
     const reflexLine = `💬 ${maskSentence(s.en)}`;
-    const sims = normSim(s.similar).slice(0, 1).map((x) => `• 다른 표현: ${maskSentence(x.en)}${x.ko ? " (" + x.ko + ")" : ""}`);
+    const koLine = s.ko ? `(${s.ko})` : "";
+    const bodyLines = (displayOrder === 'ko_en') ? [koLine, reflexLine] : [reflexLine, koLine];
+
+    const sims = normSim(s.similar).slice(0, 1).map((x) => {
+      const simEn = maskSentence(x.en);
+      return (displayOrder === 'ko_en')
+        ? `• 다른 표현: ${x.ko ? "(" + x.ko + ") " : ""}${simEn}`
+        : `• 다른 표현: ${simEn}${x.ko ? " (" + x.ko + ")" : ""}`;
+    });
 
     return [
       `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}]`,
       triggerLine,
-      reflexLine,
-      s.ko ? `(${s.ko})` : "",
+      ...bodyLines,
       "---",
       ...sims,
       tipBlock
@@ -1664,6 +1709,18 @@ ${levelSpecificPrompt}
       playOrder = selOrder.value;
       localStorage.setItem("g2_play_order", playOrder);
       navHistory = [];
+    };
+  }
+
+  const selDispOrder = $("selDisplayOrder");
+  if (selDispOrder) {
+    selDispOrder.value = displayOrder;
+    selDispOrder.onchange = () => {
+      displayOrder = selDispOrder.value;
+      localStorage.setItem("g2_display_order", displayOrder);
+      renderSentences();
+      renderHud();
+      pushSentenceToGlasses();
     };
   }
 
