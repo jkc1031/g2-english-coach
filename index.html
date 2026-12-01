@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.1.0</title>
+<title>Even G2 English Coach v1.1.4</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.0</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.4</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -227,6 +227,12 @@
         <button id="btnR1Single" class="primary" style="flex:1;min-width:130px;padding:8px 10px;font-size:12px" title="다음 문장으로 넘기기 (키보드 Space / Enter / →)">💍 1번 터치 (다음 문장 ▶)</button>
         <button id="btnR1Double" class="ghost" style="flex:1;min-width:130px;padding:8px 10px;font-size:12px" title="이전 문장으로 돌아가기 (키보드 ←)">💍 2번 터치 (◀ 이전 문장)</button>
         <button id="btnR1Long" class="accent" style="flex:1;min-width:150px;padding:8px 10px;font-size:12px;background:#7c3aed;border-color:#8b5cf6" title="R1 링 길게 누르기 또는 클릭하여 음성 질문 (키보드 Q)">💍 길게 누르기 (🎙️ AI 질문)</button>
+      </div>
+      <!-- PC 테스트용 문맥 AI 텍스트 질문창 -->
+      <div id="pcQaBar" class="row" style="margin-top:8px;gap:6px;align-items:center;background:#1e1b4b;padding:6px 8px;border-radius:8px;border:1px solid #4338ca">
+        <span style="font-size:12px;color:#a5b4fc;font-weight:700;white-space:nowrap">💻 PC 테스트:</span>
+        <input id="inputPcQa" type="text" placeholder="현재 화면 문장에 대해 질문 입력 (예: finish 왜 썼어? / 다른 표현은?)" style="flex:1;padding:6px 10px;font-size:12px;background:#0f172a;border:1px solid #6366f1;color:#f8fafc;border-radius:6px;outline:none" />
+        <button id="btnSendPcQa" class="accent" style="padding:6px 12px;font-size:12px;background:#6366f1;white-space:nowrap;font-weight:700">질문 전송 (Enter)</button>
       </div>
     </div>
   </section>
@@ -772,15 +778,16 @@
 
       if (s.dialogue && s.dialogue.length) {
         // A-B-A-B 실전 대화형 뷰어 (8줄 이상 시 내부 스크롤 및 전체 보존)
-        const dialHtml = s.dialogue.map(item => {
-          const isB = (item.speaker === 'B');
-          const masked = isB ? maskSentence(item.en, isCurRev) : item.en;
-          const bg = isB ? '#13231e' : '#141a29';
-          const border = isB ? '#059669' : '#334155';
-          const textColor = isB ? '#34d399' : '#cbd5e1';
-          const speakerName = isB ? '💬 나 (B)' : '👤 상대방 (A)';
+        const dialHtml = s.dialogue.map((item, dIdx) => {
+          const num = item.turn || (dIdx + 1);
+          const isMyTurn = (item.speaker === 'B' || num % 2 === 0);
+          const masked = isMyTurn ? maskSentence(item.en, isCurRev) : item.en;
+          const bg = isMyTurn ? '#13231e' : '#141a29';
+          const border = isMyTurn ? '#059669' : '#334155';
+          const textColor = isMyTurn ? '#34d399' : '#cbd5e1';
+          const speakerName = isMyTurn ? `💬 ${num}. 나` : `👤 ${num}. 상대방`;
 
-          const enLine = `<div class="${isB ? 'st-dial-b' : ''}" style="font-size:14px;font-weight:600;color:${textColor}">${escapeHtml(masked)}</div>`;
+          const enLine = `<div class="${isMyTurn ? 'st-dial-b' : ''}" style="font-size:14px;font-weight:600;color:${textColor}">${num}: ${escapeHtml(masked)}</div>`;
           const koLine = item.ko ? `<div style="font-size:12px;color:${displayOrder === 'ko_en' ? '#fde047' : '#94a3b8'};font-weight:${displayOrder === 'ko_en' ? '600' : '400'};margin:${displayOrder === 'ko_en' ? '0 0 3px 0' : '2px 0 0 0'}">(${escapeHtml(item.ko)})</div>` : '';
 
           const contentHtml = (displayOrder === 'ko_en') ? `${koLine}${enLine}` : `${enLine}${koLine}`;
@@ -1025,6 +1032,9 @@
   let navHistory = []; // 랜덤 모드 시 이전 문장 되돌아가기용 히스토리 스택
   let displayOrder = localStorage.getItem("g2_display_order") || "en_ko"; // "en_ko" or "ko_en"
   let aiQaState = { active: false, question: "", answer: "", status: "idle" }; // "idle" | "listening" | "thinking" | "answered"
+  const qaSessionCache = new Map(); // [sentenceKey + "::" + normQuestion] -> cachedAnswer (스마트 Q&A 인메모리 캐시)
+  let lastContextSentenceKey = "";
+  let cachedContextSnapshot = "";
   let speechRecognition = null;
 
   function tokenize(text) {
@@ -1152,20 +1162,21 @@
     // 표준 HUD 뷰 렌더링
     if (s.dialogue && s.dialogue.length) {
       // 4턴 대화형 HUD 렌더링 (8줄 이상 시 .h-scroll 상하 스크롤 보장)
-      const dialHtml = s.dialogue.map(item => {
-        const isB = (item.speaker === 'B');
-        const masked = isB ? maskSentence(item.en) : item.en;
-        const color = isB ? (!isMaskRevealed && maskLevel !== '100' ? '#fbbf24' : '#4dff9a') : '#94a3b8';
-        const speakerLabel = isB ? '💬 나 (B)' : '👤 상대방 (A)';
+      const dialHtml = s.dialogue.map((item, dIdx) => {
+        const num = item.turn || (dIdx + 1);
+        const isMyTurn = (item.speaker === 'B' || num % 2 === 0);
+        const masked = isMyTurn ? maskSentence(item.en) : item.en;
+        const color = isMyTurn ? (!isMaskRevealed && maskLevel !== '100' ? '#fbbf24' : '#4dff9a') : '#94a3b8';
+        const speakerLabel = isMyTurn ? `💬 ${num}. 나` : `👤 ${num}. 상대방`;
 
-        const enBlock = `<div style="font-size:16px;font-weight:600;color:${color}">${escapeHtml(masked)}</div>`;
+        const enBlock = `<div style="font-size:16px;font-weight:600;color:${color}">${num}: ${escapeHtml(masked)}</div>`;
         const koBlock = item.ko ? `<div style="font-size:12px;color:${displayOrder === 'ko_en' ? '#fde047' : '#9fe8bf'};font-weight:${displayOrder === 'ko_en' ? '600' : '400'};margin:${displayOrder === 'ko_en' ? '0 0 3px 0' : '2px 0 0 0'}">(${escapeHtml(item.ko)})</div>` : '';
 
         const bodyBlock = (displayOrder === 'ko_en') ? `${koBlock}${enBlock}` : `${enBlock}${koBlock}`;
 
         return `
-          <div style="margin-bottom:8px;padding:6px 10px;background:${isB ? 'rgba(77,255,154,0.07)' : 'rgba(255,255,255,0.04)'};border-radius:6px;border-left:3px solid ${isB ? '#34d399' : '#64748b'}">
-            <div style="font-size:11px;font-weight:700;color:${isB ? '#34d399' : '#94a3b8'};margin-bottom:2px">${speakerLabel}</div>
+          <div style="margin-bottom:8px;padding:6px 10px;background:${isMyTurn ? 'rgba(77,255,154,0.07)' : 'rgba(255,255,255,0.04)'};border-radius:6px;border-left:3px solid ${isMyTurn ? '#34d399' : '#64748b'}">
+            <div style="font-size:11px;font-weight:700;color:${isMyTurn ? '#34d399' : '#94a3b8'};margin-bottom:2px">${speakerLabel}</div>
             ${bodyBlock}
           </div>
         `;
@@ -1228,13 +1239,14 @@
     const tipBlock = formatTipForGlasses(s.tip);
 
     if (s.dialogue && s.dialogue.length) {
-      const dialLines = s.dialogue.map(item => {
-        const isB = (item.speaker === 'B');
-        const enText = isB ? maskSentence(item.en) : item.en;
+      const dialLines = s.dialogue.map((item, dIdx) => {
+        const num = item.turn || (dIdx + 1);
+        const isMyTurn = (item.speaker === 'B' || num % 2 === 0);
+        const enText = isMyTurn ? maskSentence(item.en) : item.en;
         if (displayOrder === 'ko_en') {
-          return `${item.speaker}: ${item.ko ? `(${item.ko})\n   ` : ''}${enText}`;
+          return `${num}: ${item.ko ? `(${item.ko})\n   ` : ''}${enText}`;
         } else {
-          return `${item.speaker}: ${enText}${item.ko ? `\n   (${item.ko})` : ''}`;
+          return `${num}: ${enText}${item.ko ? `\n   (${item.ko})` : ''}`;
         }
       });
 
@@ -1391,22 +1403,54 @@
   }
 
   // ---------- R1 링 길게 누르기 (🎙️ AI 질문 & 안경 팝업 엔진) ----------
+  function getSentenceCacheKey() {
+    const t = activeTopic();
+    const sit = activeSituation();
+    if (!t || !sit || !sit.sentences || !sit.sentences[cursor]) return "";
+    return `${t.id || t.name}_${sit.id || sit.title}_${cursor}`;
+  }
+
   function getCurrentSentenceContextText() {
+    const sentKey = getSentenceCacheKey();
+    if (sentKey && sentKey === lastContextSentenceKey && cachedContextSnapshot) {
+      return cachedContextSnapshot;
+    }
     const t = activeTopic();
     const sit = activeSituation();
     if (!t || !sit || !sit.sentences || !sit.sentences[cursor]) return "현재 문장 없음";
     const s = sit.sentences[cursor];
+    let res = "";
     if (s.dialogue && s.dialogue.length) {
-      return s.dialogue.map(d => `${d.speaker}: ${d.en} (${d.ko || ''})`).join("\n");
+      res = s.dialogue.map((d, dIdx) => `${d.turn || (dIdx + 1)}: ${d.en} (${d.ko || ''})`).join("\n");
+    } else {
+      const trig = s.trigger ? `A: ${s.trigger} (${s.trigger_ko || ''})\n` : '';
+      const rep = `B: ${s.en} (${s.ko || ''})`;
+      res = trig + rep;
     }
-    const trig = s.trigger ? `A: ${s.trigger} (${s.trigger_ko || ''})\n` : '';
-    const rep = `B: ${s.en} (${s.ko || ''})`;
-    return trig + rep;
+    cachedContextSnapshot = res;
+    lastContextSentenceKey = sentKey;
+    return cachedContextSnapshot;
   }
 
   async function askGeminiAboutCurrentSentence(userQuestion) {
+    const cleanQ = (userQuestion || "").trim();
+    const sentKey = getSentenceCacheKey();
+    const normQ = cleanQ.toLowerCase().replace(/\s+/g, " ");
+    const cacheKey = `${sentKey}::${normQ}`;
+
+    // ⚡ [스마트 Q&A 캐시 히트] 이미 물어본 질문은 0.01초 만에 즉시 반환 (API 토큰 소모 0!)
+    if (qaSessionCache.has(cacheKey)) {
+      console.log("[Smart Q&A Cache Hit] Reusing cached answer for:", cleanQ);
+      aiQaState.question = cleanQ;
+      aiQaState.status = "answered";
+      aiQaState.answer = qaSessionCache.get(cacheKey);
+      renderHud();
+      pushAiQaToGlasses();
+      return;
+    }
+
     aiQaState.status = "thinking";
-    aiQaState.question = userQuestion;
+    aiQaState.question = cleanQ;
     renderHud();
     pushAiQaToGlasses();
 
@@ -1418,7 +1462,7 @@
 ${sentenceContext}
 
 [학습자의 음성 질문]
-"${userQuestion}"
+"${cleanQ}"
 
 [답변 작성 필수 규칙]
 1. 안경 화면 가독성을 위해 반드시 한국어로 핵심만 3줄(최대 4줄) 이내로 답변할 것.
@@ -1426,9 +1470,12 @@ ${sentenceContext}
 3. 초보자(중학 수준)도 3초 안에 직관적으로 이해할 수 있는 쉬운 어휘로 설명할 것.`;
 
     try {
-      const respText = await callModel(prompt);
+      const respText = await callModelText(prompt);
+      const cleanAnswer = (typeof respText === "string") ? respText.trim() : JSON.stringify(respText);
       aiQaState.status = "answered";
-      aiQaState.answer = respText.trim();
+      aiQaState.answer = cleanAnswer;
+      // 캐시에 저장하여 재사용
+      qaSessionCache.set(cacheKey, cleanAnswer);
     } catch (err) {
       aiQaState.status = "answered";
       aiQaState.answer = `답변 실패: ${err.message || '네트워크 오류'}\n(API 키 또는 인터넷 상태를 확인해 주세요)`;
@@ -1550,19 +1597,19 @@ ${sentenceContext}
         ? Number(ev.sysEvent.eventType)
         : 0; // 0 = CLICK_EVENT (Single Tap)
 
-      if (type === 4) { // LONG_PRESS_EVENT (길게 누르기) -> Even AI 코칭 질문 모드!
+      if (type === 9 || type === 10 || type === 4) { // LONG_PRESS_EVENT (9:시작, 10:해제, 4:홀드)
         handleR1LongPress();
         return;
-      } else if (type === 3) { // DOUBLE_CLICK_EVENT (2번 터치) -> 이전 문장 (맨 위 유지)
+      } else if (type === 3) { // DOUBLE_CLICK_EVENT (2번 터치) -> 이전 문장
         handleR1DoubleTap();
         return;
-      } else if (type === 0) { // CLICK_EVENT (1번 터치) -> 정답확인 or 다음 문장 (맨 밑 유지)
+      } else if (type === 0) { // CLICK_EVENT (1번 터치) -> 정답확인 or 다음 문장
         handleR1SingleTap();
         return;
-      } else if (type === 2) { // SCROLL_BOTTOM_EVENT (스크롤 내리기) -> 다음 문장 (맨 밑 유지)
+      } else if (type === 2) { // SCROLL_BOTTOM_EVENT (스크롤 내리기) -> 다음 문장
         handleR1SingleTap();
         return;
-      } else if (type === 1) { // SCROLL_TOP_EVENT (스크롤 올리기) -> 이전 문장 (맨 위 유지)
+      } else if (type === 1) { // SCROLL_TOP_EVENT (스크롤 올리기) -> 이전 문장
         handleR1DoubleTap();
         return;
       }
@@ -1573,7 +1620,7 @@ ${sentenceContext}
       const type = (ev.textEvent.eventType !== undefined && ev.textEvent.eventType !== null)
         ? Number(ev.textEvent.eventType)
         : 0;
-      if (type === 4) {
+      if (type === 9 || type === 10 || type === 4) {
         handleR1LongPress();
         return;
       } else if (type === 3) {
@@ -1616,6 +1663,46 @@ ${sentenceContext}
   function needKey() {
     alert("Gemini API 키가 필요합니다. 상단 '설정 · API' 버튼을 눌러 등록해 주세요.");
     openSettings(true);
+  }
+
+    async function callModelText(promptText) {
+    const keys = (settings.keys && settings.keys.length) ? settings.keys : (settings.apiKey ? [settings.apiKey] : []);
+    if (!keys.length) throw new Error("API 키를 먼저 등록해 주세요. (우측 상단 '설정 · API' 메뉴)");
+    let lastErr = null;
+    const legacyModels = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash-exp", "gemini-2.0-flash-thinking-exp-01-21"];
+    let model = (settings.model && typeof settings.model === "string") ? settings.model.trim() : "";
+    if (!model || legacyModels.includes(model)) {
+      model = "gemini-3.5-flash-lite";
+      settings.model = model;
+      persistSettings();
+    }
+    for (let attempt = 0; attempt < Math.min(keys.length, 3); attempt++) {
+      const currentKey = getNextApiKey();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(currentKey)}`;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: { temperature: 0.7 }
+          })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          const errMsg = errData.error ? errData.error.message : `${res.status} ${res.statusText}`;
+          if (res.status === 429) keyCooldowns[currentKey] = Date.now() + 60000;
+          throw new Error(errMsg);
+        }
+        const data = await res.json();
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!raw) throw new Error("모델이 응답을 반환하지 않았습니다.");
+        return String(raw).trim();
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("요청 실패: API 키 또는 네트워크를 확인해 주세요.");
   }
 
   async function callModel(promptText) {
@@ -1745,12 +1832,12 @@ ${existing.length ? `이미 있는 대화(중복 금지): ${existing.join(" / ")
 ※ 지침: 위의 오늘 요일, 시간대(오전/오후/저녁/주말), 날씨/계절에 어울리는 자연스러운 일상 안부와 현실적인 스몰톡 티키타카를 대화에 적극 녹여낼 것!
 
 [핵심 생성 규칙 - 100% 필수 준수]
-1. [실전 4턴 티키타카 구조]:
-   - 각 세트는 반드시 [A(상대방) -> B(나) -> A(상대방) -> B(나)] 총 4턴의 현실적인 스몰톡 대화로 구성된다.
-   - A: 상대방이 먼저 건네는 상황 맞춤 인사/질문/말
-   - B: 내가 맞받아치는 자연스러운 리액션 또는 대답
-   - A: 상대방이 내 말에 호응하며 이어가는 추가 질문/호응
-   - B: 내가 대화를 유쾌하게 이어가거나 마무리하는 마지막 한마디
+1. [실전 4턴 티키타카 구조 - 번호 1, 2, 3, 4 부여]:
+   - 각 세트는 반드시 [1(상대방) -> 2(나) -> 3(상대방) -> 4(나)] 총 4턴의 현실적인 스몰톡 대화로 구성된다.
+   - 1: 상대방이 먼저 건네는 상황 맞춤 인사/질문/말
+   - 2: 내가 맞받아치는 자연스러운 리액션 또는 대답
+   - 3: 상대방이 내 말에 호응하며 이어가는 추가 질문/호응
+   - 4: 내가 대화를 유쾌하게 이어가거나 마무리하는 마지막 한마디
 2. [난이도별 수준 및 문장 길이 규격 철저 준수]:
 ${levelSpecificPrompt}
 3. [★한글 번역(ko) 절대 원칙: 영어식 직독직해 (어순 1:1 매핑)★]:
@@ -1766,27 +1853,33 @@ ${levelSpecificPrompt}
        -> KO (직독직해): "일하네요 늦게 오늘 밤, 그렇지 않나요?" (X 의역 금지: "오늘 밤 야근하시나 봐요?")
      * EN: "Are you free this weekend?"
        -> KO (직독직해): "너 시간 있니 이번 주말에?" (X 의역 금지: "이번 주말에 한가해요?")
-4. [문장 분석형 실전 알맹이 해설 (tip) 규격 - 사족/고정제목 전면 금지, 유동적 N개(최소 3개 이상)]:
+4. [★대화 번호(1,2,3,4)와 해설 번호(1,2,3,4)의 1:1 완벽 일치 원칙★]:
+   - ★필수 매핑★: 해설 번호는 반드시 **스몰톡 대화의 번호(1, 2, 3, 4)와 1:1로 정확하게 일치**해야 한다!
+     * 해설 1) -> 1번 문장의 핵심 단어/표현/문법 해설
+     * 해설 2) -> 2번 문장의 핵심 단어/표현/문법 해설
+     * 해설 3) -> 3번 문장의 핵심 단어/표현/문법 해설
+     * 해설 4) -> 4번 문장의 핵심 단어/표현/문법 해설
    - ★절대 금지 1★: "야근하는 동료를 걱정하며~", "다정하게~" 같은 뻔한 상황/감정 묘사나 사족 설명은 100% 완전 배제할 것!
-   - ★절대 금지 2 (화면 공간 절약)★: "1) 핵심 패턴·문법:", "2) 단어·숙어 조합:", "3) 1초 응용 패턴:" 같은 고정 카테고리 제목 텍스트를 절대로 붙이지 말 것! 작은 안경 화면 절약을 위해 번호 바로 뒤에 '알맹이 내용'만 직결하라!
-   - ★유동적 해설 개수 (최소 3개 이상)★: 딱 3개로 틀에 박히게 제한하지 말고, 생성된 4턴 대화 속 문장들에 들어간 알짜배기 배울 점(문법 조립, 구동사, 단어 결합, 필수 표현, 1초 응용 등)을 대화 내용에 맞게 필요한 만큼 유동적으로(최소 3개 이상, 3~5개 등) 모두 제공하라.
-   - 각 번호별 알맹이 예시:
-     1) need to + 동사원형 = ~해야 한다 (need to finish: 끝내야 한다)
-     2) in ten minutes = 10분 뒤에 ('in + 시간'은 ~후에)
-     3) Working late tonight, aren't you? = 그렇지 않아요? 상대방 동의를 구하는 부가의문문
-     4) go home(집에 가다) vs leave(자리/퇴근으로 떠나다)
-     5) I need to leave now. (나 지금 출발해야 해)
+   - ★절대 금지 2 (화면 공간 절약)★: "1) 핵심 패턴·문법:", "2) 단어·숙어 조합:" 같은 고정 카테고리 제목 텍스트 금지! 번호 바로 뒤에 '해당 번호 문장의 알맹이 내용'만 직결하라!
+   - 각 번호별 1:1 매핑 알맹이 예시:
+     1) Working late tonight, aren't you? = 그렇지 않아요? 상대방 동의를 구하는 부가의문문 (1번 대화 분석)
+     2) need to + 동사원형 = ~해야 한다 (need to finish: 끝내야 한다) (2번 대화 분석)
+     3) Almost there = 거의 다 왔다/다 끝났다 (3번 대화 분석)
+     4) Let's wrap it up = 이제 슬슬 마무리하자 (4번 대화 분석)
 
 각 항목마다 반드시 아래 JSON 구조로 ${count}개 세트를 배열로 반환하라:
 [
   {
     "dialogue": [
-      { "speaker": "A", "en": "상대방 1차 발화 영어", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
-      { "speaker": "B", "en": "나의 1차 답변 영어 (수준별 문장길이 준수)", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
-      { "speaker": "A", "en": "상대방 2차 발화 영어", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
-      { "speaker": "B", "en": "나의 2차 마무리 영어 (수준별 문장길이 준수)", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" }
+      { "turn": 1, "speaker": "1", "en": "1번 상대방 발화 영어", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
+      { "turn": 2, "speaker": "2", "en": "2번 나의 답변 영어 (수준별 문장길이 준수)", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
+      { "turn": 3, "speaker": "3", "en": "3번 상대방 추가 발화 영어", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" },
+      { "turn": 4, "speaker": "4", "en": "4번 나의 마무리 영어 (수준별 문장길이 준수)", "ko": "영어 어순 그대로의 직독직해 한국어 뜻" }
     ],
-    "tip": "1) need to + 동사원형 = ~해야 한다 (need to finish: 끝내야 한다)\n2) in ten minutes = 10분 뒤에 (in + 시간 = ~후에)\n3) Working late tonight, aren't you? = 부가의문문 (그렇지 않아요?)\n4) I need to leave now. (나 지금 가야 해)"
+    "tip": "1) 1번 문장 핵심 알맹이 해설
+2) 2번 문장 핵심 알맹이 해설
+3) 3번 문장 핵심 알맹이 해설
+4) 4번 문장 핵심 알맹이 해설"
   }
 ]
 
@@ -1796,11 +1889,19 @@ ${levelSpecificPrompt}
       const clean = items.map(x => {
         let dialogue = [];
         if (Array.isArray(x.dialogue)) {
-          dialogue = x.dialogue.map(d => ({
-            speaker: String(d.speaker || "A").toUpperCase(),
-            en: String(d.en || "").trim(),
-            ko: String(d.ko || "").trim()
-          })).filter(d => d.en);
+          dialogue = x.dialogue.map((d, dIdx) => {
+            const turnNum = Number(d.turn) || (dIdx + 1);
+            let spk = String(d.speaker || "").trim().toUpperCase();
+            if (spk !== 'A' && spk !== 'B') {
+              spk = (turnNum % 2 === 0) ? 'B' : 'A';
+            }
+            return {
+              turn: turnNum,
+              speaker: spk,
+              en: String(d.en || "").trim(),
+              ko: String(d.ko || "").trim()
+            };
+          }).filter(d => d.en);
         }
 
         // 구버전(단일 1문답) 형식으로 응답된 경우 안전한 4턴/2턴 변환
@@ -1964,6 +2065,40 @@ ${levelSpecificPrompt}
   $("btnR1Double").onclick = handleR1DoubleTap;
   const btnR1L = $("btnR1Long");
   if (btnR1L) btnR1L.onclick = handleR1LongPress;
+
+  // 💻 PC 텍스트 질문 처리기
+  function submitPcQa() {
+    const input = $("inputPcQa");
+    if (!input) return;
+    const q = input.value.trim();
+    if (!q) {
+      alert("질문 내용을 입력해 주세요 (예: finish 왜 썼어? / 다른 표현은?)");
+      input.focus();
+      return;
+    }
+    const sit = activeSituation();
+    if (!sit || !sit.sentences || !sit.sentences.length) {
+      alert("질문할 문장이 없습니다. 먼저 문장을 추가하거나 선택해 주세요.");
+      return;
+    }
+    aiQaState = { active: true, question: q, answer: "", status: "thinking" };
+    renderHud();
+    pushAiQaToGlasses();
+    askGeminiAboutCurrentSentence(q);
+    input.value = "";
+  }
+
+  const btnSendPc = $("btnSendPcQa");
+  if (btnSendPc) btnSendPc.onclick = submitPcQa;
+  const inputPc = $("inputPcQa");
+  if (inputPc) {
+    inputPc.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitPcQa();
+      }
+    };
+  }
 
   // 📚 공부방법 & 자동 순환 이벤트 바인딩
   const btnCycle = $("btnAutoCycle");
