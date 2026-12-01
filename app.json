@@ -1,12 +1,27 @@
 {
   "edition": "202601",
-  "package_id": "com.personal.g2englishcoach",
-  "name": "G2 English Coach",
-  "version": "1.0.99",
-  "description": "Even G2 스마트안경 전용 실전 스몰톡 코치: 첫 문장(외국인 첫마디) 한글 번역 () 전면 탑재 (v1.0.88)",
+  "package_id": "com.personal.livetranslate",
+  "name": "LiveTranslate",
+  "version": "0.1.29",
+  "description": "Personal Live Translate HUD for Even G2",
   "entrypoint": "index.html",
-  "min_sdk_version": "0.1.0",
+  "min_sdk_version": "0.1.6",
+  "supported_languages": [
+    "ko",
+    "en"
+  ],
   "permissions": [
-    "g2-microphone"
+    {
+      "name": "g2-microphone",
+      "desc": "Capture voice input from Even G2 glasses microphone for real-time translation"
+    },
+    {
+      "name": "phone-microphone",
+      "desc": "Capture voice input from smartphone or device microphone"
+    },
+    {
+      "name": "network",
+      "desc": "Connect to Gemini Live and translation API endpoints"
+    }
   ]
 }
