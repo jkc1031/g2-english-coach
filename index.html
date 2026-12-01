@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.0.99</title>
+<title>Even G2 English Coach v1.1.0</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.0.99</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.0</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -224,8 +224,9 @@
         <span style="font-size:11px;color:#64748b">안경 화면 넘기기</span>
       </div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button id="btnR1Single" class="primary" style="flex:1;min-width:140px;padding:8px 10px;font-size:12px" title="다음 문장으로 넘기기 (키보드 Space / Enter / →)">💍 1번 터치 (다음 문장 ▶)</button>
-        <button id="btnR1Double" class="ghost" style="flex:1;min-width:140px;padding:8px 10px;font-size:12px" title="이전 문장으로 돌아가기 (키보드 ←)">💍 2번 터치 (◀ 이전 문장)</button>
+        <button id="btnR1Single" class="primary" style="flex:1;min-width:130px;padding:8px 10px;font-size:12px" title="다음 문장으로 넘기기 (키보드 Space / Enter / →)">💍 1번 터치 (다음 문장 ▶)</button>
+        <button id="btnR1Double" class="ghost" style="flex:1;min-width:130px;padding:8px 10px;font-size:12px" title="이전 문장으로 돌아가기 (키보드 ←)">💍 2번 터치 (◀ 이전 문장)</button>
+        <button id="btnR1Long" class="accent" style="flex:1;min-width:150px;padding:8px 10px;font-size:12px;background:#7c3aed;border-color:#8b5cf6" title="R1 링 길게 누르기 또는 클릭하여 음성 질문 (키보드 Q)">💍 길게 누르기 (🎙️ AI 질문)</button>
       </div>
     </div>
   </section>
@@ -1022,7 +1023,9 @@
   let isMaskRevealed = false;
   let playOrder = localStorage.getItem("g2_play_order") || "seq"; // "seq" or "random"
   let navHistory = []; // 랜덤 모드 시 이전 문장 되돌아가기용 히스토리 스택
-  let displayOrder = localStorage.getItem("g2_display_order") || "en_ko"; // "en_ko" or "ko_en" 
+  let displayOrder = localStorage.getItem("g2_display_order") || "en_ko"; // "en_ko" or "ko_en"
+  let aiQaState = { active: false, question: "", answer: "", status: "idle" }; // "idle" | "listening" | "thinking" | "answered"
+  let speechRecognition = null;
 
   function tokenize(text) {
     const regex = /([a-zA-Z0-9]+(?:['’][a-zA-Z0-9]+)?|[^\s\w]+|\s+)/g;
@@ -1096,6 +1099,55 @@
     if (cursor < 0) cursor = sit.sentences.length - 1;
     const s = sit.sentences[cursor];
     const rawSims = normSim(s.similar).slice(0, 1);
+
+    // AI Q&A 오버레이가 활성화되어 있을 때 HUD 렌더링
+    if (aiQaState.active) {
+      let stateBadge = '';
+      let contentHtml = '';
+      if (aiQaState.status === 'listening') {
+        stateBadge = '<span style="font-size:11px;color:#a855f7;font-weight:700">🎙️ 질문 듣는 중...</span>';
+        contentHtml = `
+          <div style="padding:16px 12px;text-align:center">
+            <div style="font-size:24px;margin-bottom:8px">🎙️</div>
+            <div style="font-size:15px;font-weight:700;color:#c084fc;margin-bottom:6px">질문을 말씀해 주세요</div>
+            <div style="font-size:12px;color:#94a3b8">예: "이 문장 무슨 뜻이야?", "finish 왜 써?"</div>
+          </div>
+        `;
+      } else if (aiQaState.status === 'thinking') {
+        stateBadge = '<span style="font-size:11px;color:#fbbf24;font-weight:700">⏳ AI 분석 중...</span>';
+        contentHtml = `
+          <div style="padding:16px 12px;text-align:center">
+            <div style="font-size:14px;color:#e2e8f0;margin-bottom:6px">❓ "${escapeHtml(aiQaState.question)}"</div>
+            <div style="font-size:13px;color:#fbbf24;font-weight:600">Gemini 답변 생성 중...</div>
+          </div>
+        `;
+      } else if (aiQaState.status === 'answered') {
+        stateBadge = '<span style="font-size:11px;color:#34d399;font-weight:700">💡 AI 답변 완료</span>';
+        contentHtml = `
+          <div style="padding:10px 12px">
+            <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;font-weight:600">❓ 질문: "${escapeHtml(aiQaState.question)}"</div>
+            <div style="font-size:14px;color:#4dff9a;font-weight:600;line-height:1.5;background:rgba(77,255,154,0.06);border-left:3px solid #34d399;padding:8px 10px;border-radius:4px;white-space:pre-wrap">${escapeHtml(aiQaState.answer)}</div>
+            <div style="margin-top:10px;text-align:center;font-size:11px;color:#64748b">💍 R1 링 1번 터치 또는 화면 클릭 시 원래 학습 화면으로 복귀</div>
+          </div>
+        `;
+      }
+
+      hud.innerHTML = `
+        <div class="h-top">
+          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)} [💡 AI 코칭]</span>
+          <span style="display:flex;align-items:center;gap:6px">
+            ${stateBadge}
+            <button id="btnCloseAiQa" style="background:#334155;border:none;color:#e2e8f0;padding:2px 8px;border-radius:4px;font-size:11px;cursor:pointer">닫기 ✕</button>
+          </span>
+        </div>
+        <div class="h-scroll">
+          ${contentHtml}
+        </div>
+      `;
+      const btnClose = $("btnCloseAiQa");
+      if (btnClose) btnClose.onclick = closeAiQaOverlay;
+      return;
+    }
 
     // 표준 HUD 뷰 렌더링
     if (s.dialogue && s.dialogue.length) {
@@ -1274,15 +1326,25 @@
     pushSentenceToGlasses();
   }
 
-  // ---------- R1 링 제스처 핸들러 (v1.0.97: 5/5 -> 1/5 순환 루프 & 랜덤보기) ----------
+  function closeAiQaOverlay() {
+    aiQaState = { active: false, question: "", answer: "", status: "idle" };
+    renderHud();
+    pushSentenceToGlasses();
+  }
+
   function handleR1SingleTap() {
+    // 0. AI Q&A 팝업이 떠 있는 상태에서 1번 터치 시 -> 질문 팝업 닫고 원래 학습 화면으로 복귀!
+    if (aiQaState.active) {
+      closeAiQaOverlay();
+      return;
+    }
+
     // 1. 문장 가리기 모드에서 아직 정답이 안 열렸을 때: 1번 터치는 [정답 즉시 보기]
     if (maskLevel !== '100' && !isMaskRevealed) {
       isMaskRevealed = true;
       renderHud();
       renderSentencesHighlight();
       pushSentenceToGlasses();
-
       if (isAutoCycling) {
         scheduleNextCycle();
       }
@@ -1308,6 +1370,11 @@
   }
 
   function handleR1DoubleTap() {
+    if (aiQaState.active) {
+      closeAiQaOverlay();
+      return;
+    }
+
     // 이전 문장 이동: 1/5에서 2번 터치 시 5/5로 순환, 랜덤 시 이전 기록 복귀
     isMaskRevealed = false;
     const sit = activeSituation();
@@ -1323,6 +1390,154 @@
     }
   }
 
+  // ---------- R1 링 길게 누르기 (🎙️ AI 질문 & 안경 팝업 엔진) ----------
+  function getCurrentSentenceContextText() {
+    const t = activeTopic();
+    const sit = activeSituation();
+    if (!t || !sit || !sit.sentences || !sit.sentences[cursor]) return "현재 문장 없음";
+    const s = sit.sentences[cursor];
+    if (s.dialogue && s.dialogue.length) {
+      return s.dialogue.map(d => `${d.speaker}: ${d.en} (${d.ko || ''})`).join("\n");
+    }
+    const trig = s.trigger ? `A: ${s.trigger} (${s.trigger_ko || ''})\n` : '';
+    const rep = `B: ${s.en} (${s.ko || ''})`;
+    return trig + rep;
+  }
+
+  async function askGeminiAboutCurrentSentence(userQuestion) {
+    aiQaState.status = "thinking";
+    aiQaState.question = userQuestion;
+    renderHud();
+    pushAiQaToGlasses();
+
+    const sentenceContext = getCurrentSentenceContextText();
+    const prompt = `당신은 Even G2 스마트 안경 전용 1:1 영어 코칭 AI입니다.
+학습자가 스마트 안경 화면으로 아래 영어 문장을 공부하던 중 질문했습니다.
+
+[현재 안경 화면에 표시된 대화/문장]
+${sentenceContext}
+
+[학습자의 음성 질문]
+"${userQuestion}"
+
+[답변 작성 필수 규칙]
+1. 안경 화면 가독성을 위해 반드시 한국어로 핵심만 3줄(최대 4줄) 이내로 답변할 것.
+2. 불필요한 인사말(안녕하세요 등), 영혼 없는 칭찬 금지, 질문의 알맹이 해설에 곧바로 직결할 것.
+3. 초보자(중학 수준)도 3초 안에 직관적으로 이해할 수 있는 쉬운 어휘로 설명할 것.`;
+
+    try {
+      const respText = await callModel(prompt);
+      aiQaState.status = "answered";
+      aiQaState.answer = respText.trim();
+    } catch (err) {
+      aiQaState.status = "answered";
+      aiQaState.answer = `답변 실패: ${err.message || '네트워크 오류'}\n(API 키 또는 인터넷 상태를 확인해 주세요)`;
+    }
+    renderHud();
+    pushAiQaToGlasses();
+  }
+
+  function pushAiQaToGlasses() {
+    if (!window.G2 || !window.G2.isConnected()) return;
+    const t = activeTopic();
+    const sit = activeSituation();
+    const header = `[💡 AI 코칭 Q&A · 링 1번 터치시 닫기]`;
+
+    let body = "";
+    if (aiQaState.status === "listening") {
+      body = "🎙️ 질문을 듣고 있습니다...\n   말씀해 주세요 (예: 이 문장 무슨 뜻이야?)";
+    } else if (aiQaState.status === "thinking") {
+      body = `❓ 질문: "${aiQaState.question}"\n⏳ Gemini 분석 중...`;
+    } else if (aiQaState.status === "answered") {
+      body = `❓ 질문: "${aiQaState.question}"\n------------------\n${aiQaState.answer}`;
+    }
+
+    window.G2.show(`${header}\n${body}`);
+  }
+
+  function handleR1LongPress() {
+    // 링 길게 누르기: 이미 질문 중이면 닫기
+    if (aiQaState.active) {
+      closeAiQaOverlay();
+      return;
+    }
+
+    const sit = activeSituation();
+    if (!sit || !sit.sentences || !sit.sentences.length) {
+      alert("질문할 문장이 없습니다. 먼저 문장을 추가하거나 선택해 주세요.");
+      return;
+    }
+
+    // Web Speech API 지원 확인
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      // 음성 인식을 지원하지 않는 브라우저: 텍스트 입력창 fallback
+      const typed = prompt("현재 화면의 문장에 대해 무엇이든 질문해 보세요:", "이 문장 다른 쉬운 표현으로 어떻게 말해?");
+      if (typed && typed.trim()) {
+        aiQaState = { active: true, question: typed.trim(), answer: "", status: "thinking" };
+        askGeminiAboutCurrentSentence(typed.trim());
+      }
+      return;
+    }
+
+    try {
+      if (speechRecognition) {
+        speechRecognition.abort();
+      }
+      speechRecognition = new SpeechRec();
+      speechRecognition.lang = 'ko-KR';
+      speechRecognition.interimResults = false;
+      speechRecognition.maxAlternatives = 1;
+
+      aiQaState = { active: true, question: "", answer: "", status: "listening" };
+      renderHud();
+      pushAiQaToGlasses();
+
+      speechRecognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        if (transcript && transcript.trim()) {
+          askGeminiAboutCurrentSentence(transcript.trim());
+        } else {
+          closeAiQaOverlay();
+        }
+      };
+
+      speechRecognition.onerror = (e) => {
+        console.warn("SpeechRec error:", e);
+        if (e.error === 'no-speech') {
+          aiQaState.status = "answered";
+          aiQaState.answer = "음성이 감지되지 않았습니다.\n링을 길게 누르고 다시 말씀해 주세요.";
+          renderHud();
+          pushAiQaToGlasses();
+        } else {
+          // 마이크 권한 거부 등일 경우 프롬프트 fallback 제공
+          const typed = prompt("마이크 연결 실패. 텍스트로 질문을 입력하세요:", "이 문장 더 자연스러운 표현은?");
+          if (typed && typed.trim()) {
+            askGeminiAboutCurrentSentence(typed.trim());
+          } else {
+            closeAiQaOverlay();
+          }
+        }
+      };
+
+      speechRecognition.onend = () => {
+        if (aiQaState.status === "listening") {
+          // 말 없이 끝났을 때
+          closeAiQaOverlay();
+        }
+      };
+
+      speechRecognition.start();
+    } catch (e) {
+      console.warn("SpeechRec start failed:", e);
+      const typed = prompt("음성 인식을 시작할 수 없습니다. 텍스트로 질문을 입력하세요:", "이 문장 무슨 뜻이야?");
+      if (typed && typed.trim()) {
+        aiQaState = { active: true, question: typed.trim(), answer: "", status: "thinking" };
+        askGeminiAboutCurrentSentence(typed.trim());
+      }
+    }
+  }
+
   // ---------- Even Hub 이벤트 수신 (Even G2 안경 템플 탭 & R1 링 통합 디코더) ----------
   function handleEvenEvent(ev) {
     if (!ev) return;
@@ -1335,7 +1550,10 @@
         ? Number(ev.sysEvent.eventType)
         : 0; // 0 = CLICK_EVENT (Single Tap)
 
-      if (type === 3) { // DOUBLE_CLICK_EVENT (2번 터치) -> 이전 문장 (맨 위 유지)
+      if (type === 4) { // LONG_PRESS_EVENT (길게 누르기) -> Even AI 코칭 질문 모드!
+        handleR1LongPress();
+        return;
+      } else if (type === 3) { // DOUBLE_CLICK_EVENT (2번 터치) -> 이전 문장 (맨 위 유지)
         handleR1DoubleTap();
         return;
       } else if (type === 0) { // CLICK_EVENT (1번 터치) -> 정답확인 or 다음 문장 (맨 밑 유지)
@@ -1355,7 +1573,10 @@
       const type = (ev.textEvent.eventType !== undefined && ev.textEvent.eventType !== null)
         ? Number(ev.textEvent.eventType)
         : 0;
-      if (type === 3) {
+      if (type === 4) {
+        handleR1LongPress();
+        return;
+      } else if (type === 3) {
         handleR1DoubleTap();
         return;
       } else if (type === 0) {
@@ -1372,7 +1593,9 @@
 
     // 3. 레거시/시뮬레이터 액션 문자열 및 키보드 이벤트 호환
     const act = String(ev.action || ev.type || ev.gesture || ev.event || "").toLowerCase();
-    if (act.includes("double") || act.includes("tap_2") || act.includes("prev") || act.includes("scroll_top") || act.includes("scroll_up")) {
+    if (act.includes("long") || act.includes("hold") || act.includes("press_long")) {
+      handleR1LongPress();
+    } else if (act.includes("double") || act.includes("tap_2") || act.includes("prev") || act.includes("scroll_top") || act.includes("scroll_up")) {
       handleR1DoubleTap();
     } else if (act.includes("single") || act.includes("click") || act.includes("tap") || act.includes("next") || act.includes("scroll_bottom") || act.includes("scroll_down") || ev.key === "ArrowRight" || ev.key === "ArrowDown" || ev.key === "PageDown" || ev.key === " ") {
       handleR1SingleTap();
@@ -1739,6 +1962,8 @@ ${levelSpecificPrompt}
 
   $("btnR1Single").onclick = handleR1SingleTap;
   $("btnR1Double").onclick = handleR1DoubleTap;
+  const btnR1L = $("btnR1Long");
+  if (btnR1L) btnR1L.onclick = handleR1LongPress;
 
   // 📚 공부방법 & 자동 순환 이벤트 바인딩
   const btnCycle = $("btnAutoCycle");
@@ -1787,12 +2012,14 @@ ${levelSpecificPrompt}
     if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
     if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " " || e.key === "Enter") { handleR1SingleTap(); }
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") { handleR1DoubleTap(); }
+    else if (e.key === "q" || e.key === "Q") { handleR1LongPress(); }
   });
 
   window.CoachApp = {
     handleEvenEvent: (ev) => handleEvenEvent(ev),
     r1SingleTap: handleR1SingleTap,
     r1DoubleTap: handleR1DoubleTap,
+    r1LongPress: handleR1LongPress,
     nextSentence: (step) => nextSentence(step)
   };
 
