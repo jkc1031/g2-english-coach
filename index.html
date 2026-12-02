@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.1.4</title>
+<title>Even G2 English Coach v1.1.6</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.4</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.6</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -233,6 +233,18 @@
         <span style="font-size:12px;color:#a5b4fc;font-weight:700;white-space:nowrap">💻 PC 테스트:</span>
         <input id="inputPcQa" type="text" placeholder="현재 화면 문장에 대해 질문 입력 (예: finish 왜 썼어? / 다른 표현은?)" style="flex:1;padding:6px 10px;font-size:12px;background:#0f172a;border:1px solid #6366f1;color:#f8fafc;border-radius:6px;outline:none" />
         <button id="btnSendPcQa" class="accent" style="padding:6px 12px;font-size:12px;background:#6366f1;white-space:nowrap;font-weight:700">질문 전송 (Enter)</button>
+      </div>
+      <!-- PC 전용 실시간 AI 문맥 코칭 답변 카드 -->
+      <div id="pcQaPanel" style="display:none;margin-top:8px;padding:12px 14px;background:#13112c;border:1.5px solid #818cf8;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.4)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;border-bottom:1px solid #312e81;padding-bottom:6px">
+          <span style="font-size:13px;font-weight:700;color:#c7d2fe;display:flex;align-items:center;gap:6px">
+            <span>💡 AI 문맥 코칭 실시간 답변</span>
+            <span id="pcQaStatusBadge" style="font-size:11px;padding:2px 8px;border-radius:4px;background:#312e81;color:#a5b4fc">답변 대기</span>
+          </span>
+          <button id="btnClosePcQaPanel" style="background:#312e81;border:none;color:#e0e7ff;padding:3px 10px;border-radius:4px;font-size:11px;cursor:pointer;font-weight:600">닫기 ✕</button>
+        </div>
+        <div id="pcQaQuestionBox" style="font-size:12px;color:#cbd5e1;margin-bottom:8px;font-weight:600;background:rgba(255,255,255,0.04);padding:6px 10px;border-radius:6px"></div>
+        <div id="pcQaAnswerBox" style="font-size:14px;color:#4dff9a;font-weight:600;line-height:1.6;white-space:pre-wrap;min-height:24px"></div>
       </div>
     </div>
   </section>
@@ -863,6 +875,7 @@
         }
         renderHud();
         renderSentencesHighlight();
+    if ($("btnCloseAiQa")) $("btnCloseAiQa").onclick = closeAiQaOverlay;
         pushSentenceToGlasses();
       };
       box.appendChild(d);
@@ -1087,6 +1100,53 @@
     }).join("");
   }
 
+  
+  function updatePcQaPanel() {
+    const panel = $("pcQaPanel");
+    const badge = $("pcQaStatusBadge");
+    const qBox = $("pcQaQuestionBox");
+    const aBox = $("pcQaAnswerBox");
+    const btnSend = $("btnSendPcQa");
+    if (!panel || !badge || !qBox || !aBox) return;
+
+    if (!aiQaState.active) {
+      panel.style.display = "none";
+      if (btnSend) {
+        btnSend.disabled = false;
+        btnSend.textContent = "질문 전송 (Enter)";
+      }
+      return;
+    }
+
+    panel.style.display = "block";
+    qBox.textContent = `❓ 질문: "${aiQaState.question || '...'}"`;
+
+    if (aiQaState.status === 'listening') {
+      badge.textContent = "🎙️ 질문 듣는 중...";
+      badge.style.background = "#581c87";
+      badge.style.color = "#d8b4fe";
+      aBox.innerHTML = '<span style="color:#c084fc">스마트폰 마이크로 질문을 듣고 있습니다...</span>';
+    } else if (aiQaState.status === 'thinking') {
+      badge.textContent = "⏳ Gemini 분석 중...";
+      badge.style.background = "#78350f";
+      badge.style.color = "#fde68a";
+      aBox.innerHTML = '<span style="color:#fbbf24">Gemini가 현재 문맥을 분석하여 답변을 작성하고 있습니다...</span>';
+      if (btnSend) {
+        btnSend.disabled = true;
+        btnSend.textContent = "⏳ 생성 중...";
+      }
+    } else if (aiQaState.status === 'answered') {
+      badge.textContent = "💡 답변 완료";
+      badge.style.background = "#064e3b";
+      badge.style.color = "#6ee7b7";
+      aBox.textContent = aiQaState.answer;
+      if (btnSend) {
+        btnSend.disabled = false;
+        btnSend.textContent = "질문 전송 (Enter)";
+      }
+    }
+  }
+
   function renderHud() {
     const hud = $("hud");
     queueMicrotask(pushSentenceToGlasses);
@@ -1110,53 +1170,49 @@
     const s = sit.sentences[cursor];
     const rawSims = normSim(s.similar).slice(0, 1);
 
-    // AI Q&A 오버레이가 활성화되어 있을 때 HUD 렌더링
+    // AI Q&A 하단 팝업 오버레이 생성 헬퍼
+    let aiPopupHtml = '';
     if (aiQaState.active) {
       let stateBadge = '';
-      let contentHtml = '';
+      let popupContent = '';
       if (aiQaState.status === 'listening') {
         stateBadge = '<span style="font-size:11px;color:#a855f7;font-weight:700">🎙️ 질문 듣는 중...</span>';
-        contentHtml = `
-          <div style="padding:16px 12px;text-align:center">
-            <div style="font-size:24px;margin-bottom:8px">🎙️</div>
-            <div style="font-size:15px;font-weight:700;color:#c084fc;margin-bottom:6px">질문을 말씀해 주세요</div>
-            <div style="font-size:12px;color:#94a3b8">예: "이 문장 무슨 뜻이야?", "finish 왜 써?"</div>
+        popupContent = `
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:20px">🎙️</span>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#c084fc">문장을 보며 질문을 말씀하세요</div>
+              <div style="font-size:11px;color:#94a3b8">예: "이 문장 무슨 뜻이야?", "freeze 왜 써?"</div>
+            </div>
           </div>
         `;
       } else if (aiQaState.status === 'thinking') {
         stateBadge = '<span style="font-size:11px;color:#fbbf24;font-weight:700">⏳ AI 분석 중...</span>';
-        contentHtml = `
-          <div style="padding:16px 12px;text-align:center">
-            <div style="font-size:14px;color:#e2e8f0;margin-bottom:6px">❓ "${escapeHtml(aiQaState.question)}"</div>
-            <div style="font-size:13px;color:#fbbf24;font-weight:600">Gemini 답변 생성 중...</div>
-          </div>
+        popupContent = `
+          <div style="font-size:12px;color:#e2e8f0;margin-bottom:3px">❓ "${escapeHtml(aiQaState.question)}"</div>
+          <div style="font-size:12px;color:#fbbf24;font-weight:600">Gemini 답변 분석 중...</div>
         `;
       } else if (aiQaState.status === 'answered') {
         stateBadge = '<span style="font-size:11px;color:#34d399;font-weight:700">💡 AI 답변 완료</span>';
-        contentHtml = `
-          <div style="padding:10px 12px">
-            <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;font-weight:600">❓ 질문: "${escapeHtml(aiQaState.question)}"</div>
-            <div style="font-size:14px;color:#4dff9a;font-weight:600;line-height:1.5;background:rgba(77,255,154,0.06);border-left:3px solid #34d399;padding:8px 10px;border-radius:4px;white-space:pre-wrap">${escapeHtml(aiQaState.answer)}</div>
-            <div style="margin-top:10px;text-align:center;font-size:11px;color:#64748b">💍 R1 링 1번 터치 또는 화면 클릭 시 원래 학습 화면으로 복귀</div>
-          </div>
+        popupContent = `
+          <div style="font-size:11px;color:#cbd5e1;margin-bottom:4px;font-weight:600">❓ 질문: "${escapeHtml(aiQaState.question)}"</div>
+          <div style="font-size:13px;color:#4dff9a;font-weight:600;line-height:1.45;white-space:pre-wrap">${escapeHtml(aiQaState.answer)}</div>
+          <div style="margin-top:6px;font-size:10px;color:#64748b">💍 R1 링 1번 터치 또는 [닫기 ✕] 클릭 시 복귀</div>
         `;
       }
 
-      hud.innerHTML = `
-        <div class="h-top">
-          <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)} [💡 AI 코칭]</span>
-          <span style="display:flex;align-items:center;gap:6px">
-            ${stateBadge}
-            <button id="btnCloseAiQa" style="background:#334155;border:none;color:#e2e8f0;padding:2px 8px;border-radius:4px;font-size:11px;cursor:pointer">닫기 ✕</button>
-          </span>
-        </div>
-        <div class="h-scroll">
-          ${contentHtml}
+      aiPopupHtml = `
+        <div style="margin-top:10px;padding:10px 12px;background:rgba(15,23,42,0.92);border:1.5px solid #a855f7;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.5)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:1px solid #334155;padding-bottom:4px">
+            <span style="font-size:11px;font-weight:700;color:#e2e8f0">[💡 AI 문맥 코칭 팝업]</span>
+            <span style="display:flex;align-items:center;gap:6px">
+              ${stateBadge}
+              <button id="btnCloseAiQa" style="background:#334155;border:none;color:#e2e8f0;padding:2px 8px;border-radius:4px;font-size:10px;cursor:pointer">닫기 ✕</button>
+            </span>
+          </div>
+          ${popupContent}
         </div>
       `;
-      const btnClose = $("btnCloseAiQa");
-      if (btnClose) btnClose.onclick = closeAiQaOverlay;
-      return;
     }
 
     // 표준 HUD 뷰 렌더링
@@ -1192,9 +1248,16 @@
         </div>
         <div class="h-scroll">
           ${dialHtml}
+          ${aiPopupHtml}
           ${formatTipHtml(s.tip, true)}
         </div>
       `;
+      if ($("btnCloseAiQa")) $("btnCloseAiQa").onclick = closeAiQaOverlay;
+      updatePcQaPanel();
+      if (aiQaState.active) {
+        const scrollEl = hud.querySelector('.h-scroll');
+        if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
+      }
       return;
     }
 
@@ -1230,9 +1293,16 @@
         <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #2d4f3b">
           ${simsHtml}
         </div>
+        ${aiPopupHtml}
         ${formatTipHtml(s.tip, true)}
       </div>
       `;
+    if ($("btnCloseAiQa")) $("btnCloseAiQa").onclick = closeAiQaOverlay;
+    updatePcQaPanel();
+    if (aiQaState.active) {
+      const scrollEl = hud.querySelector('.h-scroll');
+      if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
+    }
   }
 
   function glassesSentenceText(t, sit, s, idx) {
@@ -1341,6 +1411,7 @@
   function closeAiQaOverlay() {
     aiQaState = { active: false, question: "", answer: "", status: "idle" };
     renderHud();
+    updatePcQaPanel();
     pushSentenceToGlasses();
   }
 
@@ -1488,18 +1559,46 @@ ${sentenceContext}
     if (!window.G2 || !window.G2.isConnected()) return;
     const t = activeTopic();
     const sit = activeSituation();
-    const header = `[💡 AI 코칭 Q&A · 링 1번 터치시 닫기]`;
+    if (!t || !sit || !sit.sentences || !sit.sentences[cursor]) return;
+    const s = sit.sentences[cursor];
 
-    let body = "";
-    if (aiQaState.status === "listening") {
-      body = "🎙️ 질문을 듣고 있습니다...\n   말씀해 주세요 (예: 이 문장 무슨 뜻이야?)";
-    } else if (aiQaState.status === "thinking") {
-      body = `❓ 질문: "${aiQaState.question}"\n⏳ Gemini 분석 중...`;
-    } else if (aiQaState.status === "answered") {
-      body = `❓ 질문: "${aiQaState.question}"\n------------------\n${aiQaState.answer}`;
+    // 1. 기존 원문 대화(또는 문장)를 상단에 보존 (보면서 질문할 수 있도록!)
+    let originalLines = [];
+    if (s.dialogue && s.dialogue.length) {
+      originalLines = s.dialogue.map((item, dIdx) => {
+        const num = item.turn || (dIdx + 1);
+        const isMyTurn = (item.speaker === 'B' || num % 2 === 0);
+        const enText = isMyTurn ? maskSentence(item.en) : item.en;
+        return `${num}: ${enText}`;
+      });
+    } else {
+      if (s.trigger) originalLines.push(`👤 "${s.trigger}"`);
+      originalLines.push(`💬 ${maskSentence(s.en)}`);
     }
 
-    window.G2.show(`${header}\n${body}`);
+    // 2. 하단 팝업 오버레이 블록 구성
+    let popupBlock = "";
+    if (aiQaState.status === "listening") {
+      popupBlock = `[💡 AI 질문 듣는 중...]
+🎙️ 문장을 보며 질문을 말씀하세요`;
+    } else if (aiQaState.status === "thinking") {
+      popupBlock = `[💡 AI 분석 중...]
+❓ "${aiQaState.question}"
+⏳ Gemini 3줄 해설 준비 중...`;
+    } else if (aiQaState.status === "answered") {
+      popupBlock = `[💡 AI 답변 · 링 1탭시 닫기]
+❓ ${aiQaState.question}
+${aiQaState.answer}`;
+    }
+
+    const fullGlassesText = [
+      `[${t.name} > ${sit.title} · ${cursor + 1}/${sit.sentences.length}]`,
+      ...originalLines,
+      "------------------",
+      popupBlock
+    ].filter(Boolean).join("\n");
+
+    window.G2.show(fullGlassesText);
   }
 
   function handleR1LongPress() {
@@ -1557,13 +1656,11 @@ ${sentenceContext}
           renderHud();
           pushAiQaToGlasses();
         } else {
-          // 마이크 권한 거부 등일 경우 프롬프트 fallback 제공
-          const typed = prompt("마이크 연결 실패. 텍스트로 질문을 입력하세요:", "이 문장 더 자연스러운 표현은?");
-          if (typed && typed.trim()) {
-            askGeminiAboutCurrentSentence(typed.trim());
-          } else {
-            closeAiQaOverlay();
-          }
+          // 브라우저 마이크 차단 또는 비동기 제스처 거부 시 안내
+          aiQaState.status = "answered";
+          aiQaState.answer = "⚠️ 마이크 권한 필요: 웹 화면의 🎙️ 버튼을 직접 1회 터치해 마이크 권한을 허용해 주세요.\n(PC는 아래 질문창에 입력 가능)";
+          renderHud();
+          pushAiQaToGlasses();
         }
       };
 
@@ -2090,6 +2187,8 @@ ${levelSpecificPrompt}
 
   const btnSendPc = $("btnSendPcQa");
   if (btnSendPc) btnSendPc.onclick = submitPcQa;
+  const btnClosePc = $("btnClosePcQaPanel");
+  if (btnClosePc) btnClosePc.onclick = closeAiQaOverlay;
   const inputPc = $("inputPcQa");
   if (inputPc) {
     inputPc.onkeydown = (e) => {
