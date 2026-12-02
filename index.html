@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.17</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.18</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.17</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.18</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -173,7 +173,7 @@
 
     <!-- [2/3] 웹 전용 상황 원문 전체 보기 + 하단 AI 팝업 -->
     <div id="webFullView" style="margin-top:12px;background:#0b1020;border:1px solid #1e293b;border-radius:10px;padding:10px;"></div>
-    <!-- [v1.1.17] AI 답변 결과 팝업 -->
+    <!-- [v1.1.18] AI 답변 결과 팝업 -->
     <div id="aiResultModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;padding:16px;">
       <div style="max-width:520px;width:100%;background:#13112c;border:1.5px solid #818cf8;border-radius:12px;padding:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -1211,7 +1211,7 @@
       });
     }
 
-    // [v1.1.17] 답변 결과는 팝업(모달)으로 표시
+    // [v1.1.18] 답변 결과는 팝업(모달)으로 표시
     const modal = $("aiResultModal");
     const closeBtn = $("btnAiResultClose");
     if (closeBtn) closeBtn.onclick = closeAiQaOverlay;
@@ -1658,7 +1658,7 @@ ${sentenceContext}
     pushAiQaToGlasses();
   }
 
-  // [v1.1.17] 안경 AI 모드: 기존 원문 화면(glassesSentenceText 그대로)을 유지하고, 상단 헤더 아래에 상태 줄만 추가
+  // [v1.1.18] 안경 AI 모드: 기존 원문 화면(glassesSentenceText 그대로)을 유지하고, 상단 헤더 아래에 상태 줄만 추가
   function pushAiQaToGlasses() {
     if (!window.G2 || !window.G2.isConnected()) return;
     const t = activeTopic();
@@ -1671,12 +1671,12 @@ ${sentenceContext}
     const rest = lines.slice(1);
     let extra = [];
     if (aiQaState.status === "listening") {
-      extra = [`[🎙️ 마이크 입력중..] ${levelBarText(g2MicLevel)}`];
+      const on = Math.round(Math.max(0, Math.min(1, g2MicLevel)) * 12);
+      extra = [`[마이크 입력중..] ${"|".repeat(on)}${".".repeat(12 - on)}`];
     } else if (aiQaState.status === "thinking") {
-      extra = [`[⏳ AI 분석 중...] "${String(aiQaState.question || "").slice(0, 40)}"`];
+      extra = [`[AI 분석 중...] "${String(aiQaState.question || "").slice(0, 40)}"`];
     } else if (aiQaState.status === "answered") {
-      const ans = String(aiQaState.answer || "").split("\n").slice(0, 3).join("\n").slice(0, 180);
-      extra = ["[💡 AI 답변 · 링 1번 탭 복귀]", ans];
+      extra = ["[AI 답변 준비됨 · 웹 팝업 확인 · 링 1번 탭 복귀]"];
     }
     window.G2.show([head, ...extra, ...rest].join("\n"));
   }
@@ -1693,7 +1693,7 @@ ${sentenceContext}
 
   
   // =========================================================================
-  // 👓 이븐 안경 마이크 상태 표시 (v1.1.17): 브라우저 마이크 상태 제거
+  // 👓 이븐 안경 마이크 상태 표시 (v1.1.18): 브라우저 마이크 상태 제거
   // =========================================================================
   let isMicPermitted = false;
 
@@ -1715,13 +1715,13 @@ ${sentenceContext}
     }
   }
 
-  // 브라우저(폰) 마이크 권한 요청 제거: 이븐 안경 마이크만 사용 (v1.1.17)
+  // 브라우저(폰) 마이크 권한 요청 제거: 이븐 안경 마이크만 사용 (v1.1.18)
   async function requestMicrophonePermission(interactive = false) {
     return false;
   }
 
   // =========================================================================
-  // 👓 Even G2 안경 마이크 16kHz PCM 오디오 버퍼 & Gemini 전송 (v1.1.17)
+  // 👓 Even G2 안경 마이크 16kHz PCM 오디오 버퍼 & Gemini 전송 (v1.1.18)
   // =========================================================================
   let isG2AudioActive = false;
   let g2AudioChunks = [];
@@ -1729,14 +1729,19 @@ ${sentenceContext}
   function handleG2AudioEvent(audioEvent) {
     if (!audioEvent) return;
     if (audioEvent.audioPcm) {
-      g2MicLevel = Math.max(measurePcmLevel(audioEvent.audioPcm), g2MicLevel * 0.6);
-      g2AudioChunks.push(audioEvent.audioPcm);
+      const lv = measurePcmLevel(audioEvent.audioPcm);
+      g2MicLevel = Math.max(lv, g2MicLevel * 0.6);
+      if (aiQaState.active && aiQaState.status === 'listening') {
+        g2AudioChunks.push(audioEvent.audioPcm);
+        g2SpeechPeak = Math.max(g2SpeechPeak, lv);
+      }
       isG2AudioActive = true;
     }
   }
 
-  // [v1.1.17] 안경 마이크 음량 측정: 16bit PCM RMS → 0~1
+  // [v1.1.18] 안경 마이크 음량 측정: 16bit PCM RMS → 0~1
   let g2MicLevel = 0;
+  let g2SpeechPeak = 0;
   let micMeterTimer = null;
   let lastGlassesMeterPush = 0;
   function measurePcmLevel(pcm) {
@@ -1765,6 +1770,7 @@ ${sentenceContext}
   function startMicMeter() {
     stopMicMeter();
     g2MicLevel = 0;
+    g2SpeechPeak = 0;
     lastGlassesMeterPush = 0;
     micMeterTimer = setInterval(() => {
       g2MicLevel = Math.max(0, g2MicLevel * 0.85);
@@ -1953,7 +1959,7 @@ ${sentenceContext}
       renderHud();
       pushAiQaToGlasses();
       askGeminiAboutCurrentSentence(question);
-    } else if (g2AudioChunks.length > 0) {
+    } else if (g2AudioChunks.length > 0 && g2SpeechPeak >= 0.08 && g2AudioChunks.reduce((n, c) => n + (c.byteLength || c.length || 0), 0) >= 19200) {
       // 👓 G2 안경 마이크에서 녹음된 오디오가 있는 경우 Gemini Audio 전송
       aiQaState.status = "thinking";
       aiQaState.question = "🎙️ 안경 음성 분석 중...";
@@ -1964,7 +1970,8 @@ ${sentenceContext}
     } else {
       // 아무 말도 하지 않고 손만 뗀 경우
       aiQaState.status = "answered";
-      aiQaState.answer = "질문 내용이 감지되지 않았습니다.\n(링을 1번 터치하면 원래 문장으로 돌아갑니다)";
+      aiQaState.answer = "소리가 들리지 않았어요. 링을 누른 채 크게 말해 주세요.\n(링을 1번 터치하면 원래 문장으로 돌아갑니다)";
+      g2AudioChunks = [];
       renderHud();
       pushAiQaToGlasses();
     }
