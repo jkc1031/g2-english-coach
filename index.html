@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.12</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.13</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.12</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.13</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -170,6 +170,10 @@
 
     <!-- 640 × 350 그린 디스플레이 뷰포트 -->
     <div id="hud"></div>
+
+    <!-- [2/3] 웹 전용 상황 원문 전체 보기 + 하단 AI 팝업 -->
+    <div id="webFullView" style="margin-top:12px;background:#0b1020;border:1px solid #1e293b;border-radius:10px;padding:10px;"></div>
+    <div id="webAiPopup" style="display:none;margin-top:10px;padding:12px 14px;background:#13112c;border:1.5px solid #818cf8;border-radius:10px;"></div>
 
     <!-- 📚 공부방법 (자동 순환 & 문장 가리기 통합) -->
     <div class="card" style="background:#0e131f;border:1px solid #1e293b;padding:12px;border-radius:10px;margin-top:12px">
@@ -1158,6 +1162,66 @@
   }
 
   function renderHud() {
+    renderHudCore();
+    try { renderWebPanel(); } catch (e) { console.warn("renderWebPanel 실패:", e); }
+  }
+
+  // [2/3] 웹 화면: 상황 원문 전체 목록 (현재 문장 강조, 클릭 시 해당 문장으로 이동)
+  function renderWebPanel() {
+    const box = $("webFullView");
+    const pop = $("webAiPopup");
+    if (!box || !pop) return;
+    const t = activeTopic();
+    const sit = activeSituation();
+    if (!t || !sit || !sit.sentences || !sit.sentences.length) {
+      box.innerHTML = '<div class="empty">상황을 선택하면 원문 전체가 여기에 표시됩니다.</div>';
+    } else {
+      const items = sit.sentences.map((s, idx) => {
+        const isCur = idx === cursor;
+        let body;
+        if (s.dialogue && s.dialogue.length) {
+          body = s.dialogue.map(d => `<div style="margin-top:3px"><span style="color:#64748b;font-size:11px">${escapeHtml(String(d.turn || ''))}</span> <span style="color:#e2e8f0;font-weight:600">${escapeHtml(d.en || '')}</span><div style="color:#94a3b8;font-size:12px">${escapeHtml(d.ko || '')}</div></div>`).join('');
+        } else {
+          body = `<div style="color:#e2e8f0;font-weight:600;margin-top:3px">${escapeHtml(s.en || '')}</div><div style="color:#94a3b8;font-size:12px">${escapeHtml(s.ko || '')}</div>`;
+        }
+        return `<div class="web-sent" data-idx="${idx}" style="cursor:pointer;padding:8px 10px;margin-bottom:6px;border-radius:8px;border:1px solid ${isCur ? '#34d399' : '#1e293b'};background:${isCur ? '#0c1a16' : '#0f172a'}">
+          <div style="font-size:11px;color:${isCur ? '#34d399' : '#64748b'};font-weight:700">${idx + 1}번${isCur ? ' · 현재 화면' : ''}</div>${body}</div>`;
+      }).join('');
+      box.innerHTML = `<div style="font-size:12px;color:#94a3b8;margin-bottom:6px">📖 원문 전체 · ${escapeHtml(t.name)} > ${escapeHtml(sit.title)}${sit.level ? `(${escapeHtml(sit.level)})` : ''}</div>
+        <div style="max-height:320px;overflow-y:auto;padding-right:4px">${items}</div>`;
+      box.querySelectorAll('.web-sent').forEach(el => {
+        el.addEventListener('click', () => {
+          const i = Number(el.getAttribute('data-idx'));
+          if (Number.isNaN(i)) return;
+          cursor = i;
+          renderHud();
+        });
+      });
+    }
+
+    // 하단 AI 팝업: 질문 중/생각 중/답변을 원문 아래에 표시
+    if (aiQaState && aiQaState.active) {
+      pop.style.display = 'block';
+      let title = '', body = '';
+      if (aiQaState.status === 'listening') {
+        title = '🎙️ 질문 듣는 중...';
+        body = '문장을 보며 질문을 말씀하세요';
+      } else if (aiQaState.status === 'thinking') {
+        title = '⏳ AI 분석 중...';
+        body = `❓ "${escapeHtml(aiQaState.question || '')}"`;
+      } else {
+        title = '💡 AI 답변 (원문 기준)';
+        body = `<div style="font-size:11px;color:#cbd5e1;margin-bottom:4px">❓ ${escapeHtml(aiQaState.question || '')}</div>${escapeHtml(aiQaState.answer || '')}`;
+      }
+      pop.innerHTML = `<div style="font-size:12px;font-weight:700;color:#c7d2fe;margin-bottom:6px">${title}</div>
+        <div style="font-size:13px;color:#4dff9a;line-height:1.5;white-space:pre-wrap;max-height:160px;overflow-y:auto">${body}</div>`;
+    } else {
+      pop.style.display = 'none';
+      pop.innerHTML = '';
+    }
+  }
+
+  function renderHudCore() {
     const hud = $("hud");
     if (!aiQaState || !aiQaState.active) {
       queueMicrotask(pushSentenceToGlasses);
@@ -1511,26 +1575,34 @@
     return `${t.id || t.name}_${sit.id || sit.title}_${cursor}`;
   }
 
-  function getCurrentSentenceContextText() {
-    const sentKey = getSentenceCacheKey();
-    if (sentKey && sentKey === lastContextSentenceKey && cachedContextSnapshot) {
-      return cachedContextSnapshot;
-    }
+  // [1/3] 상황 전체 원문 스냅샷: 상황이 바뀔 때 한 번만 만들고 재사용 (API 토큰/저장소 재조합 절약)
+  let lastSituationSnapKey = "";
+  let cachedSituationSnapshot = "";
+  function getSituationSnapshot() {
     const t = activeTopic();
     const sit = activeSituation();
-    if (!t || !sit || !sit.sentences || !sit.sentences[cursor]) return "현재 문장 없음";
-    const s = sit.sentences[cursor];
-    let res = "";
-    if (s.dialogue && s.dialogue.length) {
-      res = s.dialogue.map((d, dIdx) => `${d.turn || (dIdx + 1)}: ${d.en} (${d.ko || ''})`).join("\n");
-    } else {
-      const trig = s.trigger ? `A: ${s.trigger} (${s.trigger_ko || ''})\n` : '';
-      const rep = `B: ${s.en} (${s.ko || ''})`;
-      res = trig + rep;
+    if (!t || !sit || !sit.sentences || !sit.sentences.length) return "현재 상황 원문 없음";
+    const snapKey = [t.name, sit.title, sit.level || "", sit.sentences.map(s =>
+      (s.en || "") + "|" + (s.ko || "") + "|" + JSON.stringify(s.dialogue || []) + "|" + (s.trigger || "")
+    ).join("||")].join("##");
+    if (snapKey === lastSituationSnapKey && cachedSituationSnapshot) {
+      return cachedSituationSnapshot;
     }
-    cachedContextSnapshot = res;
-    lastContextSentenceKey = sentKey;
-    return cachedContextSnapshot;
+    const lines = sit.sentences.map((s, idx) => {
+      const head = `[문장 ${idx + 1}]`;
+      if (s.dialogue && s.dialogue.length) {
+        const body = s.dialogue.map((d, dIdx) => `${d.turn || (dIdx + 1)}: ${d.en} (${d.ko || ''})`).join("\n");
+        return head + "\n" + body;
+      }
+      const trig = s.trigger ? `A: ${s.trigger} (${s.trigger_ko || ''})\n` : '';
+      return head + "\n" + trig + `B: ${s.en} (${s.ko || ''})`;
+    });
+    cachedSituationSnapshot = `[상황: ${t.name} > ${sit.title}${sit.level ? ` (${sit.level})` : ''}]\n` + lines.join("\n\n");
+    lastSituationSnapKey = snapKey;
+    return cachedSituationSnapshot;
+  }
+  function getCurrentSentenceContextText() {
+    return getSituationSnapshot();
   }
 
   async function askGeminiAboutCurrentSentence(userQuestion) {
@@ -1555,11 +1627,11 @@
     renderHud();
     pushAiQaToGlasses();
 
-    const sentenceContext = getCurrentSentenceContextText();
+    const sentenceContext = `(현재 화면: ${cursor + 1}번 문장)\n` + getCurrentSentenceContextText();
     const prompt = `당신은 Even G2 스마트 안경 전용 1:1 영어 코칭 AI입니다.
 학습자가 스마트 안경 화면으로 아래 영어 문장을 공부하던 중 질문했습니다.
 
-[현재 안경 화면에 표시된 대화/문장]
+[상황 원문 (전체)]
 ${sentenceContext}
 
 [학습자의 음성 질문]
@@ -1568,7 +1640,8 @@ ${sentenceContext}
 [답변 작성 필수 규칙]
 1. 안경 화면 가독성을 위해 반드시 한국어로 핵심만 3줄(최대 4줄) 이내로 답변할 것.
 2. 불필요한 인사말(안녕하세요 등), 영혼 없는 칭찬 금지, 질문의 알맹이 해설에 곧바로 직결할 것.
-3. 초보자(중학 수준)도 3초 안에 직관적으로 이해할 수 있는 쉬운 어휘로 설명할 것.`;
+3. 초보자(중학 수준)도 3초 안에 직관적으로 이해할 수 있는 쉬운 어휘로 설명할 것.
+4. 반드시 위 [상황 원문] 안에서만 답할 것. 원문에 없는 내용은 없다고 말할 것.`;
 
     try {
       const respText = await callModelText(prompt);
@@ -1643,7 +1716,7 @@ ${aiQaState.answer}`;
 
   
   // =========================================================================
-  // 👓 이븐 안경 마이크 상태 표시 (v1.1.12): 브라우저 마이크 상태 제거
+  // 👓 이븐 안경 마이크 상태 표시 (v1.1.13): 브라우저 마이크 상태 제거
   // =========================================================================
   let isMicPermitted = false;
 
@@ -1665,13 +1738,13 @@ ${aiQaState.answer}`;
     }
   }
 
-  // 브라우저(폰) 마이크 권한 요청 제거: 이븐 안경 마이크만 사용 (v1.1.12)
+  // 브라우저(폰) 마이크 권한 요청 제거: 이븐 안경 마이크만 사용 (v1.1.13)
   async function requestMicrophonePermission(interactive = false) {
     return false;
   }
 
   // =========================================================================
-  // 👓 Even G2 안경 마이크 16kHz PCM 오디오 버퍼 & Gemini 전송 (v1.1.12)
+  // 👓 Even G2 안경 마이크 16kHz PCM 오디오 버퍼 & Gemini 전송 (v1.1.13)
   // =========================================================================
   let isG2AudioActive = false;
   let g2AudioChunks = [];
@@ -1731,20 +1804,22 @@ ${aiQaState.answer}`;
   async function askGeminiWithAudioChunks(chunks) {
     const sit = activeSituation();
     const curSentence = sit && sit.sentences && sit.sentences[cursor];
-    const sentenceContext = curSentence
-      ? `현재 안경 화면에 표시 중인 학습 문장: "${curSentence.en}" (뜻: "${curSentence.ko}")`
+    const sentenceContext = (curSentence && sit)
+      ? `(현재 화면: ${cursor + 1}번 문장)\n` + getSituationSnapshot()
       : `현재 안경 화면 학습 중`;
 
     try {
       const base64Audio = encodeWavBase64(chunks);
       const prompt = `당신은 스마트 안경(Even Realities G2)을 낀 학습자의 실시간 영어 회화 AI 코치입니다.
+[상황 원문 (전체)]
 ${sentenceContext}
 
 학습자가 G2 안경 마이크로 직접 한 질문 음성을 듣고 답변해 주세요.
 규칙:
 1. 안경 화면이 좁으므로 핵심만 2~3줄로 매우 명확하고 간결하게 설명하세요.
 2. 초보자(중학교 수준)도 쉽게 이해할 수 있는 쉬운 구어체 단어만 사용하세요.
-3. 존댓말로 부드럽게 답변하세요.`;
+3. 존댓말로 부드럽게 답변하세요.
+4. 반드시 위 [상황 원문] 안에서만 답하고, 원문에 없는 내용은 없다고 말하세요.`;
 
       const key = getNextApiKey();
       if (!key) throw new Error("API 키가 설정되지 않았습니다.");
