@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.10</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.12</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,8 +145,14 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.10</span></h1>
-  <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.12</span></h1>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="G2 안경 마이크 및 스마트폰 마이크 권한을 활성화합니다">
+      <span id="micHeaderIcon">🎙️</span>
+      <span id="micHeaderTxt">👓 안경 마이크 켜기</span>
+    </button>
+    <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
+  </div>
 </header>
 
 <main>
@@ -220,7 +226,10 @@
     <!-- Even R1 링 터치 컨트롤 가이드 바 -->
     <div class="card" style="background:#0a0d14;border:1px solid #1e293b;padding:12px;border-radius:10px;margin-top:12px">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
-        <h2 style="margin:0;color:#94a3b8;font-size:12px">💍 Even R1 링 터치 제스처</h2>
+        <h2 style="margin:0;color:#94a3b8;font-size:12px;display:flex;align-items:center;gap:6px">
+          <span>💍 Even R1 링 터치 제스처</span>
+          <span id="r1MicBadge" style="font-size:10px;padding:2px 6px;border-radius:4px;background:#312e81;color:#a5b4fc;font-weight:normal">마이크 권한 필요</span>
+        </h2>
         <span style="font-size:11px;color:#64748b">안경 화면 넘기기</span>
       </div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -1637,6 +1646,225 @@ ${aiQaState.answer}`;
     }
   }
 
+  
+  // =========================================================================
+  // 🎙️ 스마트폰 마이크 권한 사전 획득 & 웜업 파이프라인 (v1.1.11)
+  // =========================================================================
+  let isMicPermitted = false;
+
+  function updateMicUi(permitted) {
+    isMicPermitted = permitted;
+    const hTxt = $("micHeaderTxt");
+    const hBtn = $("btnMicHeader");
+    const rBadge = $("r1MicBadge");
+
+    if (permitted) {
+      if (hTxt) hTxt.textContent = "마이크 사용 가능";
+      if (hBtn) {
+        hBtn.style.background = "#064e3b";
+        hBtn.style.borderColor = "#059669";
+        hBtn.style.color = "#34d399";
+        hBtn.title = "마이크가 정상 활성화되었습니다. R1 링을 꾹 누르면 바로 질문할 수 있습니다.";
+      }
+      if (rBadge) {
+        rBadge.textContent = "🎙️ 음성질문 가능";
+        rBadge.style.background = "#064e3b";
+        rBadge.style.color = "#34d399";
+      }
+    } else {
+      if (hTxt) hTxt.textContent = "마이크 권한 켜기";
+      if (hBtn) {
+        hBtn.style.background = "#1e1b4b";
+        hBtn.style.borderColor = "#6366f1";
+        hBtn.style.color = "#c7d2fe";
+        hBtn.title = "스마트폰 마이크 권한을 활성화하여 R1 링 음성 질문을 준비합니다.";
+      }
+      if (rBadge) {
+        rBadge.textContent = "마이크 권한 필요";
+        rBadge.style.background = "#312e81";
+        rBadge.style.color = "#a5b4fc";
+      }
+    }
+  }
+
+  async function requestMicrophonePermission(interactive = false) {
+    if (isMicPermitted) {
+      if (interactive) alert("마이크 권한이 이미 정상 허용되어 있습니다!\nEven R1 링을 꾹 누르고 질문하시면 됩니다.");
+      return true;
+    }
+
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setTimeout(() => {
+          try {
+            stream.getTracks().forEach(t => t.stop());
+          } catch(e){}
+        }, 1500);
+        updateMicUi(true);
+        if (interactive) {
+          alert("마이크 사용 권한이 성공적으로 허용되었습니다!\n이제 Even R1 링을 꾹 누르고 질문하시면 바로 음성을 인식합니다.");
+        }
+        return true;
+      } else {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRec) {
+          updateMicUi(true);
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn("[requestMicrophonePermission error]", err);
+      updateMicUi(false);
+      if (interactive) {
+        alert("마이크 사용이 거부되었거나 지원되지 않습니다.\n브라우저 주소창 좌측의 '사이트 설정' 또는 자물쇠 아이콘에서 마이크를 [허용]으로 변경해 주세요.");
+      }
+      return false;
+    }
+    return false;
+  }
+
+  function setupUserGestureWarmup() {
+    const warmupOnce = async () => {
+      window.removeEventListener("touchstart", warmupOnce);
+      window.removeEventListener("click", warmupOnce);
+      if (!isMicPermitted && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach(t => t.stop());
+          updateMicUi(true);
+          console.log("[Mic Warmup] Successfully primed microphone via initial user gesture.");
+        } catch(e) {
+          console.log("[Mic Warmup Notice] Waiting for manual permission button click.");
+        }
+      }
+    };
+    window.addEventListener("touchstart", warmupOnce, { once: true, passive: true });
+    window.addEventListener("click", warmupOnce, { once: true, passive: true });
+  }
+
+  
+  // =========================================================================
+  // 👓 Even G2 안경 마이크 16kHz PCM 오디오 버퍼 & Gemini 전송 (v1.1.12)
+  // =========================================================================
+  let isG2AudioActive = false;
+  let g2AudioChunks = [];
+
+  function handleG2AudioEvent(audioEvent) {
+    if (!audioEvent) return;
+    if (audioEvent.audioPcm) {
+      g2AudioChunks.push(audioEvent.audioPcm);
+      isG2AudioActive = true;
+    }
+  }
+
+  function encodeWavBase64(pcmChunks) {
+    let totalLength = 0;
+    for (const chunk of pcmChunks) totalLength += chunk.length;
+    const pcmData = new Uint8Array(totalLength);
+    let offset = 0;
+    for (const chunk of pcmChunks) {
+      pcmData.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    const wavHeader = new ArrayBuffer(44);
+    const view = new DataView(wavHeader);
+    const numChannels = 1;
+    const sampleRate = 16000;
+    const bitsPerSample = 16;
+    const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+    const blockAlign = numChannels * (bitsPerSample / 8);
+    const dataSize = pcmData.length;
+
+    view.setUint32(0, 0x52494646, false); // "RIFF"
+    view.setUint32(4, 36 + dataSize, true); // chunkSize
+    view.setUint32(8, 0x57415645, false); // "WAVE"
+    view.setUint32(12, 0x666d7420, false); // "fmt "
+    view.setUint32(16, 16, true);          // subchunk1Size
+    view.setUint16(20, 1, true);           // audioFormat (1 = PCM)
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    view.setUint32(36, 0x64617461, false); // "data"
+    view.setUint32(40, dataSize, true);
+
+    const wavBuffer = new Uint8Array(44 + dataSize);
+    wavBuffer.set(new Uint8Array(wavHeader), 0);
+    wavBuffer.set(pcmData, 44);
+
+    let binary = "";
+    for (let i = 0; i < wavBuffer.length; i++) {
+      binary += String.fromCharCode(wavBuffer[i]);
+    }
+    return btoa(binary);
+  }
+
+  async function askGeminiWithAudioChunks(chunks) {
+    const sit = activeSituation();
+    const curSentence = sit && sit.sentences && sit.sentences[currentSentenceIndex];
+    const sentenceContext = curSentence
+      ? `현재 안경 화면에 표시 중인 학습 문장: "${curSentence.en}" (뜻: "${curSentence.ko}")`
+      : `현재 안경 화면 학습 중`;
+
+    try {
+      const base64Audio = encodeWavBase64(chunks);
+      const prompt = `당신은 스마트 안경(Even Realities G2)을 낀 학습자의 실시간 영어 회화 AI 코치입니다.
+${sentenceContext}
+
+학습자가 G2 안경 마이크로 직접 한 질문 음성을 듣고 답변해 주세요.
+규칙:
+1. 안경 화면이 좁으므로 핵심만 2~3줄로 매우 명확하고 간결하게 설명하세요.
+2. 초보자(중학교 수준)도 쉽게 이해할 수 있는 쉬운 구어체 단어만 사용하세요.
+3. 존댓말로 부드럽게 답변하세요.`;
+
+      const key = getApiKey();
+      if (!key) throw new Error("API 키가 설정되지 않았습니다.");
+
+      const model = settings.model || "gemini-3.5-flash-lite";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+
+      const payload = {
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: "audio/wav",
+                  data: base64Audio
+                }
+              }
+            ]
+          }
+        ]
+      };
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) throw new Error(`Gemini API 오류 (${res.status})`);
+
+      const data = await res.json();
+      const ans = data.candidates?.[0]?.content?.parts?.[0]?.text || "답변을 생성하지 못했습니다.";
+      aiQaState.status = "answered";
+      aiQaState.answer = ans.trim();
+      renderHud();
+      pushAiQaToGlasses();
+    } catch (err) {
+      console.error("[askGeminiWithAudioChunks error]", err);
+      aiQaState.status = "answered";
+      aiQaState.answer = `음성 답변 실패: ${err.message || '네트워크 오류'}\n(1번 터치 시 복귀)`;
+      renderHud();
+      pushAiQaToGlasses();
+    }
+  }
+
   function handleR1LongPress() {
     const now = Date.now();
     // 롱프레스 중복 진입 방어 (800ms 쿨다운으로 경쾌한 반응성 보장)
@@ -1677,6 +1905,13 @@ ${aiQaState.answer}`;
         askGeminiAboutCurrentSentence(typed.trim());
       }
       return;
+    }
+
+    // 👓 G2 안경 4-마이크 어레이 시작 시도
+    g2AudioChunks = [];
+    isG2AudioActive = false;
+    if (window.G2 && typeof window.G2.startGlassesMic === "function") {
+      window.G2.startGlassesMic().catch(e => console.warn("[G2 Mic start err]", e));
     }
 
     try {
@@ -1782,6 +2017,11 @@ ${aiQaState.answer}`;
 
     console.log("[R1 Release] Button released. Finalizing question from buffer:", qaVoiceBuffer);
 
+    // 👓 G2 안경 마이크 정지
+    if (window.G2 && typeof window.G2.stopGlassesMic === "function") {
+      window.G2.stopGlassesMic().catch(e => console.warn("[G2 Mic stop err]", e));
+    }
+
     // 마이크 인식 중지
     if (speechRecognition) {
       try { speechRecognition.stop(); } catch (e) {}
@@ -1795,6 +2035,14 @@ ${aiQaState.answer}`;
       renderHud();
       pushAiQaToGlasses();
       askGeminiAboutCurrentSentence(question);
+    } else if (g2AudioChunks.length > 0) {
+      // 👓 G2 안경 마이크에서 녹음된 오디오가 있는 경우 Gemini Audio 전송
+      aiQaState.status = "thinking";
+      aiQaState.question = "🎙️ 안경 음성 분석 중...";
+      renderHud();
+      pushAiQaToGlasses();
+      askGeminiWithAudioChunks(g2AudioChunks);
+      g2AudioChunks = [];
     } else {
       // 아무 말도 하지 않고 손만 뗀 경우
       aiQaState.status = "answered";
@@ -2350,6 +2598,15 @@ ${levelSpecificPrompt}
   }
 
 
+  
+  const btnMicH = $("btnMicHeader");
+  if (btnMicH) {
+    btnMicH.onclick = () => {
+      requestMicrophonePermission(true);
+    };
+  }
+  setupUserGestureWarmup();
+
   $("btnSettings").onclick = () => openSettings(true);
   $("btnCloseSettings").onclick = () => openSettings(false);
   $("btnSaveSettings").onclick = () => {
@@ -2381,6 +2638,7 @@ ${levelSpecificPrompt}
 
   window.CoachApp = {
     handleEvenEvent: (ev) => handleEvenEvent(ev),
+    handleG2AudioEvent: (audioEv) => handleG2AudioEvent(audioEv),
     r1SingleTap: handleR1SingleTap,
     r1DoubleTap: handleR1DoubleTap,
     r1LongPress: handleR1LongPress,
@@ -2422,7 +2680,12 @@ async function connect() {
     bridge = await EvenSDK.waitForEvenAppBridge();
     if (bridge && typeof bridge.onEvenHubEvent === "function") {
       bridge.onEvenHubEvent((ev) => {
-        if (ev && window.CoachApp && typeof window.CoachApp.handleEvenEvent === "function") {
+        if (!ev) return;
+        // 👓 G2 안경 실시간 PCM 오디오 수신
+        if (ev.audioEvent && window.CoachApp && typeof window.CoachApp.handleG2AudioEvent === "function") {
+          window.CoachApp.handleG2AudioEvent(ev.audioEvent);
+        }
+        if (window.CoachApp && typeof window.CoachApp.handleEvenEvent === "function") {
           window.CoachApp.handleEvenEvent(ev);
         }
       });
@@ -2484,7 +2747,32 @@ async function sendText(text) {
 window.G2 = {
   connect: async () => { await connect(); return true; },
   isConnected: () => !!bridge,
-  show: (text, force) => show(text, force)
+  show: (text, force) => show(text, force),
+  startGlassesMic: async () => {
+    if (!bridge || typeof bridge.audioControl !== "function") return false;
+    try {
+      const src = (EvenSDK && EvenSDK.AudioInputSource && EvenSDK.AudioInputSource.Glasses)
+        ? EvenSDK.AudioInputSource.Glasses
+        : undefined;
+      await bridge.audioControl(true, src);
+      console.log("[EvenSDK] G2 Glasses Microphone opened successfully");
+      return true;
+    } catch (e) {
+      console.warn("[EvenSDK] audioControl open failed:", e);
+      return false;
+    }
+  },
+  stopGlassesMic: async () => {
+    if (!bridge || typeof bridge.audioControl !== "function") return false;
+    try {
+      await bridge.audioControl(false);
+      console.log("[EvenSDK] G2 Glasses Microphone closed successfully");
+      return true;
+    } catch (e) {
+      console.warn("[EvenSDK] audioControl close failed:", e);
+      return false;
+    }
+  }
 };
 </script>
 </body>
