@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.26</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.27</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.26</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.27</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -2237,8 +2237,9 @@ ${sentenceContext}
         const data = await res.json();
         const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
         if (!raw) throw new Error("모델이 응답을 반환하지 않았습니다.");
-        return JSON.parse(raw);
+        return parseModelJson(raw);
       } catch (err) {
+        if (err && err.name === "ModelFormatError") throw err; // 형식 오류는 키 전환 없이 즉시 안내
         lastErr = err;
         if (serverErrs >= 2) break; // 500번대는 한 번만 더 시도
       }
@@ -2272,6 +2273,35 @@ ${sentenceContext}
       timeSlot: `${timeSlot} (${hours}시경)`,
       seasonWeather
     };
+  }
+
+  // [v1.1.27] 모델 JSON 응답 파싱: 코드펜스 제거 + 문자열 안의 raw 제어문자(줄바꿈 등) 이스케이프 후 재시도
+  function parseModelJson(raw) {
+    let text = String(raw).trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    try { return JSON.parse(text); } catch (e1) { /* 아래에서 보정 */ }
+    let out = "", inStr = false, esc = false;
+    for (const ch of text) {
+      if (inStr) {
+        if (esc) { out += ch; esc = false; continue; }
+        if (ch === "\\") { out += ch; esc = true; continue; }
+        if (ch === '"') { inStr = false; out += ch; continue; }
+        const code = ch.charCodeAt(0);
+        if (code < 0x20) {
+          out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : "\\u" + code.toString(16).padStart(4, "0");
+          continue;
+        }
+        out += ch;
+      } else {
+        if (ch === '"') inStr = true;
+        out += ch;
+      }
+    }
+    try { return JSON.parse(out); }
+    catch (e2) {
+      const err = new Error("모델 응답 형식 오류(JSON). 다시 시도해 주세요.");
+      err.name = "ModelFormatError";
+      throw err;
+    }
   }
 
   async function generate(append) {
