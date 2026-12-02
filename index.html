@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.1.8</title>
+<title>Even G2 English Coach v1.1.9</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.8</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.9</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -1151,7 +1151,9 @@
 
   function renderHud() {
     const hud = $("hud");
-    queueMicrotask(pushSentenceToGlasses);
+    if (!aiQaState || !aiQaState.active) {
+      queueMicrotask(pushSentenceToGlasses);
+    }
 
     const t = activeTopic();
     const sit = activeSituation();
@@ -1357,6 +1359,11 @@
   }
 
   function pushSentenceToGlasses() {
+    // AI 질문/답변 모드가 켜져 있는 동안에는 절대 원래 문장으로 안경 화면을 덮어쓰지 않음
+    if (aiQaState && aiQaState.active) {
+      console.log("[pushSentenceToGlasses Guarded] Blocked overwriting glasses while in AI Q&A mode.");
+      return;
+    }
     if (!window.G2 || !window.G2.isConnected()) return;
     const t = activeTopic();
     const sit = activeSituation();
@@ -1423,9 +1430,19 @@
   }
 
   function handleR1SingleTap() {
-    // 0. AI Q&A 팝업이 떠 있는 상태에서 1번 터치 시 -> 질문 팝업 닫고 원래 학습 화면으로 복귀!
+    // 0. AI Q&A 모드 처리:
     if (aiQaState.active) {
-      closeAiQaOverlay();
+      // 듣는 중(listening)이거나 생각 중(thinking)일 때 링 탭 노이즈나 성급한 클릭으로 닫히는 현상 원천 방어
+      if (aiQaState.status === 'listening' || aiQaState.status === 'thinking') {
+        console.log("[R1 SingleTap Locked] Ignored tap while listening or thinking:", aiQaState.status);
+        return;
+      }
+      // 답변이 완전히 화면에 표시된 상태(status === 'answered')에서만 1번 탭으로 학습 화면 복귀 허용
+      if (aiQaState.status === 'answered') {
+        console.log("[R1 SingleTap] Answer confirmed, returning to sentence mode.");
+        closeAiQaOverlay();
+        return;
+      }
       return;
     }
 
