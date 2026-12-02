@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 English Coach v1.1.9</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.10</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.9</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.10</span></h1>
   <button id="btnSettings" class="primary">⚙ 설정 · API (<span id="keyBadge">0</span>)</button>
 </header>
 
@@ -1418,10 +1418,12 @@
   }
 
   function closeAiQaOverlay() {
+    clearQaAutoCloseTimer();
     isR1Holding = false;
     qaVoiceBuffer = "";
     if (speechRecognition) {
       try { speechRecognition.abort(); } catch (e) {}
+      speechRecognition = null;
     }
     aiQaState = { active: false, question: "", answer: "", status: "idle" };
     renderHud();
@@ -1586,59 +1588,77 @@ ${sentenceContext}
     if (!t || !sit || !sit.sentences || !sit.sentences[cursor]) return;
     const s = sit.sentences[cursor];
 
-    // 1. 기존 원문 대화(또는 문장)를 상단에 보존 (보면서 질문할 수 있도록!)
-    let originalLines = [];
+    // 안경 화면(640x350) 높이 초과를 방지하기 위해 질문 대상 문장 1줄만 깔끔하게 상단에 배치
+    let targetSentence = "";
     if (s.dialogue && s.dialogue.length) {
-      originalLines = s.dialogue.map((item, dIdx) => {
-        const num = item.turn || (dIdx + 1);
-        const isMyTurn = (item.speaker === 'B' || num % 2 === 0);
-        const enText = isMyTurn ? maskSentence(item.en) : item.en;
-        return `${num}: ${enText}`;
-      });
+      // 대화형: 내 발화(B 또는 짝수턴) 또는 첫번째 문장
+      const myTurn = s.dialogue.find(d => d.speaker === 'B' || (d.turn && d.turn % 2 === 0)) || s.dialogue[0];
+      targetSentence = `💬 "${myTurn.en}"`;
     } else {
-      if (s.trigger) originalLines.push(`👤 "${s.trigger}"`);
-      originalLines.push(`💬 ${maskSentence(s.en)}`);
+      targetSentence = `💬 "${s.en}"`;
     }
 
-    // 2. 하단 팝업 오버레이 블록 구성
-    let popupBlock = "";
+    // 상태별 컴팩트 블록 (최대 4줄 규격)
+    let stateBlock = "";
     if (aiQaState.status === "listening") {
-      popupBlock = `[💡 AI 질문 듣는 중...]
-🎙️ 문장을 보며 질문을 말씀하세요`;
+      const liveQ = (qaVoiceBuffer || aiQaState.question || "").trim();
+      stateBlock = liveQ 
+        ? `[🎙️ 질문 듣는 중... 손을 떼면 AI 답변]
+❓ "${liveQ}"`
+        : `[🎙️ 질문 듣는 중... 링을 누른 채 말하세요]
+(손을 떼면 Gemini가 답변합니다)`;
     } else if (aiQaState.status === "thinking") {
-      popupBlock = `[💡 AI 분석 중...]
+      stateBlock = `[⏳ AI 분석 중...]
 ❓ "${aiQaState.question}"
-⏳ Gemini 3줄 해설 준비 중...`;
+Gemini 해설 생성 중...`;
     } else if (aiQaState.status === "answered") {
-      popupBlock = `[💡 AI 답변 · 링 1탭시 닫기]
-❓ ${aiQaState.question}
+      stateBlock = `[💡 AI 답변 · 링 1번 탭 복귀]
 ${aiQaState.answer}`;
     }
 
     const fullGlassesText = [
-      `[${t.name} > ${sit.title} · ${cursor + 1}/${sit.sentences.length}]`,
-      ...originalLines,
-      "------------------",
-      popupBlock
+      `[AI Q&A · ${sit.title} #${cursor + 1}]`,
+      targetSentence,
+      "--------------------",
+      stateBlock
     ].filter(Boolean).join("\n");
 
+    console.log("[pushAiQaToGlasses] Sending to G2:", fullGlassesText);
     window.G2.show(fullGlassesText);
   }
 
   let lastLongPressTime = 0;
+  let qaAutoCloseTimer = null;
+
+  function clearQaAutoCloseTimer() {
+    if (qaAutoCloseTimer) {
+      clearTimeout(qaAutoCloseTimer);
+      qaAutoCloseTimer = null;
+    }
+  }
+
   function handleR1LongPress() {
     const now = Date.now();
-    // 롱프레스 중복 진입 방어 (최소 1.5초 쿨다운)
-    if (now - lastLongPressTime < 1500) {
+    // 롱프레스 중복 진입 방어 (800ms 쿨다운으로 경쾌한 반응성 보장)
+    if (now - lastLongPressTime < 800) {
       console.log("[R1 LongPress Debounced] Ignored rapid duplicate event");
       return;
     }
     lastLongPressTime = now;
+    clearQaAutoCloseTimer();
 
-    // 이미 질문 모드 활성 상태이면 무시 (손을 뗐을 때 바로 닫히지 않고 질문을 계속 듣도록 보장)
+    // 💡 [Stuck 원천 방어]: 이미 Q&A가 활성이더라도 답변 완료(answered) 상태이거나
+    // 이전에 닫히지 않고 남아있던 경우 강제로 깨끗이 정리하고 새 질문 세션을 시작!
     if (aiQaState.active) {
-      console.log("[R1 LongPress] Already active in Q&A mode, maintaining listening state.");
-      return;
+      if (aiQaState.status === "listening") {
+        console.log("[R1 LongPress] Currently listening, continuing session.");
+        return;
+      }
+      console.log("[R1 LongPress] Previous session finished or stale. Resetting for new question.");
+      if (speechRecognition) {
+        try { speechRecognition.abort(); } catch (e) {}
+        speechRecognition = null;
+      }
     }
 
     const sit = activeSituation();
@@ -1695,30 +1715,32 @@ ${aiQaState.answer}`;
 
       speechRecognition.onerror = (e) => {
         console.warn("SpeechRec error:", e);
+        aiQaState.status = "answered";
         if (e.error === 'no-speech') {
-          // 침묵으로 끝났을 때 바로 닫지 않고 안내 표시 (원문으로 튕김 방지)
-          aiQaState.status = "answered";
-          aiQaState.answer = "음성이 감지되지 않았습니다.\n(링을 1번 터치하면 원래 화면으로 복귀합니다)";
-          renderHud();
-          pushAiQaToGlasses();
+          aiQaState.answer = "음성이 감지되지 않았습니다.\n(3초 후 문장으로 자동 복귀)";
+        } else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          aiQaState.answer = "⚠️ 마이크 허용 필요!\n웹 화면 🎙️ 버튼을 눌러 허용해 주세요.";
         } else {
-          // 브라우저 마이크 차단 또는 비동기 제스처 거부 시 안내 유지
-          aiQaState.status = "answered";
-          aiQaState.answer = "⚠️ 마이크 권한 필요: 웹 화면의 🎙️ 버튼을 1회 직접 클릭해 마이크 권한을 허용해 주세요.\n(PC는 아래 질문창에 입력 가능)";
-          renderHud();
-          pushAiQaToGlasses();
+          aiQaState.answer = `음성 인식 오류 (${e.error || '알 수 없음'})\n(3초 후 문장으로 자동 복귀)`;
         }
+        renderHud();
+        pushAiQaToGlasses();
+        // 3.5초 후 자동으로 원래 학습 화면으로 깨끗하게 복귀
+        clearQaAutoCloseTimer();
+        qaAutoCloseTimer = setTimeout(() => {
+          console.log("[AutoClose] Returning to sentence after error notice");
+          closeAiQaOverlay();
+        }, 3500);
       };
 
       speechRecognition.onend = () => {
-        // 이미 결과를 받아 처리 중이거나 답변 완료된 상태면 아무것도 하지 않음
+        // 이미 처리 중이거나 답변 완료된 상태면 return
         if (aiQaState.status === "thinking" || aiQaState.status === "answered") {
           return;
         }
         if (aiQaState.status === "listening") {
           const elapsed = Date.now() - qaListenStartTime;
-          // 인식이 3초 이내에 성급히 끊겼고 아직 말을 못 들었을 경우 자동 재시작 시도 (최대 1회)
-          if (elapsed < 3000 && !hasReceivedSpeech) {
+          if (elapsed < 2000 && !hasReceivedSpeech) {
             try {
               console.log("[SpeechRec] Premature end detected, restarting listener...");
               speechRecognition.start();
@@ -1727,11 +1749,14 @@ ${aiQaState.answer}`;
               console.warn("[SpeechRec] Restart failed:", err);
             }
           }
-          // 말을 하지 않고 완전히 끝난 경우에도 바로 닫지 않고 안내 메시지 표출
           aiQaState.status = "answered";
-          aiQaState.answer = "질문이 들리지 않았습니다.\n링을 1번 터치해 원래 화면으로 돌아가세요.";
+          aiQaState.answer = "질문이 들리지 않았습니다.\n(3초 후 문장으로 자동 복귀)";
           renderHud();
           pushAiQaToGlasses();
+          clearQaAutoCloseTimer();
+          qaAutoCloseTimer = setTimeout(() => {
+            closeAiQaOverlay();
+          }, 3500);
         }
       };
 
