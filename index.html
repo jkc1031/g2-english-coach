@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.19</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.23</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.19</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.23</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -173,11 +173,11 @@
 
     <!-- [2/3] 웹 전용 상황 원문 전체 보기 + 하단 AI 팝업 -->
     <div id="webFullView" style="margin-top:12px;background:#0b1020;border:1px solid #1e293b;border-radius:10px;padding:10px;"></div>
-    <!-- [v1.1.19] AI 답변 결과 팝업 -->
+    <!-- [v1.1.23] AI 답변 결과 팝업 -->
     <div id="aiResultModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;padding:16px;">
       <div style="max-width:520px;width:100%;background:#13112c;border:1.5px solid #818cf8;border-radius:12px;padding:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <b style="color:#c7d2fe;font-size:14px">💡 AI 답변 (원문 기준)</b>
+          <b style="color:#c7d2fe;font-size:14px">💡 AI 답변</b>
           <button id="btnAiResultClose" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer">닫기</button>
         </div>
         <div id="aiResultBody" style="font-size:14px;color:#4dff9a;line-height:1.6;white-space:pre-wrap;max-height:60vh;overflow-y:auto"></div>
@@ -1211,7 +1211,7 @@
       });
     }
 
-    // [v1.1.19] 답변 결과는 팝업(모달)으로 표시
+    // [v1.1.23] 답변 결과는 팝업(모달)으로 표시
     const modal = $("aiResultModal");
     const closeBtn = $("btnAiResultClose");
     if (closeBtn) closeBtn.onclick = closeAiQaOverlay;
@@ -1510,7 +1510,8 @@
       // 답변이 완전히 화면에 표시된 상태(status === 'answered')에서만 1번 탭으로 학습 화면 복귀 허용
       if (aiQaState.status === 'answered') {
         // 답변 페이지에서는 1번 탭을 무시하고, 2번 탭으로만 원문 페이지 복귀
-        console.log("[R1 SingleTap] Answer page: ignored (use double tap to return).");
+        // 답변 페이지: 1번 터치 = 다음 페이지 (마지막 페이지면 무시). 복귀는 2번 터치
+        answerPageMove(1);
         return;
       }
       return;
@@ -1605,10 +1606,31 @@
     return getSituationSnapshot();
   }
 
+  // [v1.1.23] "1번에 Come on 유사표현?" 같은 질문에서 앞의 원문 문장 번호를 인식
+  function parseSentenceRef(raw) {
+    const text = String(raw || "").trim();
+    const m = text.match(/^\s*(\d+|첫|일|이|삼|사|오|육|륙|칠|팔|구)\s*번\s*(째\s*)?(에서|에|의|문장에|문장)?\s*[,.:]?\s*/);
+    if (!m) return { n: 0, question: text, hint: "" };
+    const map = { 첫: 1, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 륙: 6, 칠: 7, 팔: 8, 구: 9 };
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : (map[m[1]] || 0);
+    const sit = activeSituation();
+    const s = sit && sit.sentences && sit.sentences[n - 1];
+    const rest = text.slice(m[0].length).trim();
+    if (!s || !rest) return { n: 0, question: text, hint: "" };
+    const enText = s.en || (s.dialogue || []).map(d => d.en).join(" / ");
+    return {
+      n,
+      question: rest,
+      hint: `[질문 대상] 원문 ${n}번 문장: "${enText}"${s.ko ? ` (${s.ko})` : ""}\n질문 앞의 "${n}번"은 이 문장을 가리킵니다. 질문 내용(${rest})은 이 문장의 표현을 기준으로 일반 영어 지식으로 답하세요.`
+    };
+  }
+
   async function askGeminiAboutCurrentSentence(userQuestion) {
-    const cleanQ = (userQuestion || "").trim();
+    const ref = parseSentenceRef(userQuestion);
+    const cleanQ = ref.question;
+    const refHint = ref.hint;
     const sentKey = getSentenceCacheKey();
-    const normQ = cleanQ.toLowerCase().replace(/\s+/g, " ");
+    const normQ = `${ref.n}|` + cleanQ.toLowerCase().replace(/\s+/g, " ");
     const cacheKey = `${sentKey}::${normQ}`;
 
     // ⚡ [스마트 Q&A 캐시 히트] 이미 물어본 질문은 0.01초 만에 즉시 반환 (API 토큰 소모 0!)
@@ -1634,14 +1656,14 @@
 [상황 원문 (전체)]
 ${sentenceContext}
 
-[학습자의 음성 질문]
+${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
 "${cleanQ}"
 
 [답변 작성 필수 규칙]
-1. 안경 화면 가독성을 위해 반드시 한국어로 핵심만 3줄(최대 4줄) 이내로 답변할 것.
+1. 한국어로 충분히 자세하게 답변할 것. 순서: 핵심 뜻 → 유사 표현/설명 → 쉬운 예문 1~2개. 길이 제한 없음.
 2. 불필요한 인사말(안녕하세요 등), 영혼 없는 칭찬 금지, 질문의 알맹이 해설에 곧바로 직결할 것.
 3. 초보자(중학 수준)도 3초 안에 직관적으로 이해할 수 있는 쉬운 어휘로 설명할 것.
-4. 반드시 위 [상황 원문] 안에서만 답할 것. 원문에 없는 내용은 없다고 말할 것.`;
+4. [상황 원문]은 학습자가 질문하는 배경(참고 자료)일 뿐입니다. 답변 내용은 원문에서 찾지 말고, 일반 영어 지식(유사 표현, 뜻, 문법, 쓰임)으로 정확히 답할 것. 질문이 원문의 특정 문장을 가리키면 그 문장을 기준으로 설명할 것.`;
 
     try {
       const respText = await callModelText(prompt);
@@ -1658,9 +1680,31 @@ ${sentenceContext}
     pushAiQaToGlasses();
   }
 
-  // [v1.1.19] 안경 AI 모드
-  // - 듣는 중/분석 중: 기존 원문 화면 그대로, 최상단 헤더 줄 끝에 상태만 덧붙임 (추가 줄 없음)
-  // - 답변 완료: 답변 전용 새 페이지 (2번 터치 시 원문 페이지로 복귀)
+  // [v1.1.23] 안경 AI 모드
+  // - 듣는 중/분석 중: 기존 원문 화면 유지, 최상단 헤더 끝에 상태만 덧붙임
+  // - 답변 완료: 답변 전용 페이지 (길면 여러 페이지로 나눔)
+  //   · 1번 터치: 다음 페이지 (마지막 페이지에서는 무시)
+  //   · 2번 터치: 원문 페이지로 복귀
+  function paginateAnswer(text, size = 200) {
+    let rest = String(text || "").replace(/\s+/g, " ").trim();
+    if (rest.length <= 300) return [rest];
+    const out = [];
+    while (rest.length > size) {
+      let cut = rest.lastIndexOf(" ", size);
+      if (cut < 80) cut = size;
+      out.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out.length ? out : [""];
+  }
+  function answerPageMove(delta) {
+    const total = (aiQaState.pages || []).length;
+    const next = (aiQaState.page || 0) + delta;
+    if (total <= 1 || next < 0 || next > total - 1) return;
+    aiQaState.page = next;
+    pushAiQaToGlasses();
+  }
   function pushAiQaToGlasses() {
     if (!window.G2 || !window.G2.isConnected()) return;
     const t = activeTopic();
@@ -1669,9 +1713,16 @@ ${sentenceContext}
     const s = sit.sentences[cursor];
 
     if (aiQaState.status === "answered") {
-      let ans = String(aiQaState.answer || "").replace(/\s+/g, " ").trim();
-      if (ans.length > 220) ans = ans.slice(0, 217) + "...";
-      window.G2.show(`[AI 답변 · 2번 터치: 원문 복귀]\n${ans}`);
+      if (aiQaState.pagesSrc !== aiQaState.answer) {
+        aiQaState.pagesSrc = aiQaState.answer;
+        aiQaState.pages = paginateAnswer(aiQaState.answer);
+        aiQaState.page = 0;
+      }
+      const total = aiQaState.pages.length;
+      const idx = Math.min(aiQaState.page || 0, total - 1);
+      const pageTag = total > 1 ? ` ${idx + 1}/${total}` : "";
+      const nav = total > 1 ? "스크롤 ▲▼ · " : "";
+      window.G2.show(`[AI 답변${pageTag} · ${nav}2번: 원문 복귀]\n${aiQaState.pages[idx]}`);
       return;
     }
 
@@ -1698,7 +1749,7 @@ ${sentenceContext}
 
   
   // =========================================================================
-  // 👓 이븐 안경 마이크 상태 표시 (v1.1.19): 브라우저 마이크 상태 제거
+  // 👓 이븐 안경 마이크 상태 표시 (v1.1.23): 브라우저 마이크 상태 제거
   // =========================================================================
   let isMicPermitted = false;
 
@@ -1720,13 +1771,13 @@ ${sentenceContext}
     }
   }
 
-  // 브라우저(폰) 마이크 권한 요청 제거: 이븐 안경 마이크만 사용 (v1.1.19)
+  // 브라우저(폰) 마이크 권한 요청 제거: 이븐 안경 마이크만 사용 (v1.1.23)
   async function requestMicrophonePermission(interactive = false) {
     return false;
   }
 
   // =========================================================================
-  // 👓 Even G2 안경 마이크 16kHz PCM 오디오 버퍼 & Gemini 전송 (v1.1.19)
+  // 👓 Even G2 안경 마이크 16kHz PCM 오디오 버퍼 & Gemini 전송 (v1.1.23)
   // =========================================================================
   let isG2AudioActive = false;
   let g2AudioChunks = [];
@@ -1744,7 +1795,7 @@ ${sentenceContext}
     }
   }
 
-  // [v1.1.19] 안경 마이크 음량 측정: 16bit PCM RMS → 0~1
+  // [v1.1.23] 안경 마이크 음량 측정: 16bit PCM RMS → 0~1
   let g2MicLevel = 0;
   let g2SpeechPeak = 0;
   let micMeterTimer = null;
@@ -1847,10 +1898,11 @@ ${sentenceContext}
 
 학습자가 G2 안경 마이크로 직접 한 질문 음성을 듣고 답변해 주세요.
 규칙:
-1. 안경 화면이 좁으므로 핵심만 2~3줄로 매우 명확하고 간결하게 설명하세요.
+1. 한국어로 충분히 자세하게 설명하세요. 순서: 핵심 뜻 → 유사 표현 → 쉬운 예문. 길이 제한 없음.
 2. 초보자(중학교 수준)도 쉽게 이해할 수 있는 쉬운 구어체 단어만 사용하세요.
 3. 존댓말로 부드럽게 답변하세요.
-4. 반드시 위 [상황 원문] 안에서만 답하고, 원문에 없는 내용은 없다고 말하세요.`;
+4. [상황 원문]은 학습자가 질문하는 배경(참고 자료)일 뿐입니다. 답변은 원문에서 찾지 말고 일반 영어 지식(유사 표현, 뜻, 문법, 쓰임)으로 정확히 답하세요. 질문이 원문의 특정 문장을 가리키면 그 문장을 기준으로 설명하세요.
+5. 질문이 "N번"으로 시작하면 원문 N번 문장을 가리키는 것입니다. 번호를 빼고 그 뒤 질문에만 답하세요.`;
 
       const key = getNextApiKey();
       if (!key) throw new Error("API 키가 설정되지 않았습니다.");
@@ -2010,7 +2062,8 @@ ${sentenceContext}
       } else if (type === 2) { // SCROLL_BOTTOM_EVENT (스크롤 내리기) -> 다음 문장
         handleR1SingleTap();
         return;
-      } else if (type === 1) { // SCROLL_TOP_EVENT (스크롤 올리기) -> 이전 문장
+      } else if (type === 1) { // SCROLL_TOP_EVENT (스크롤 올리기)
+        if (aiQaState.active && aiQaState.status === 'answered') { answerPageMove(-1); return; }
         handleR1DoubleTap();
         return;
       }
