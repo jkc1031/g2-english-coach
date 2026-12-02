@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.27</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.28</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.27</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.28</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -1916,9 +1916,12 @@ ${sentenceContext}
       let res = null;
       let lastStatus = 0;
       let audioServerErrs = 0;
-      for (let attempt = 0; attempt < Math.min(audioKeys.length, 3); attempt++) {
-        const key = getNextApiKey();
-        if (!key) throw new Error("API 키가 설정되지 않았습니다.");
+      const audioTried = [];
+      for (let attempt = 0; attempt < Math.min(Math.max(audioKeys.length, 2), 3); attempt++) {
+        const key = pickRetryKey(audioKeys, audioTried, lastStatus);
+        if (!key) break;
+        if (attempt > 0 && audioKeys.length === 1) await new Promise(r => setTimeout(r, 1500));
+        audioTried.push(key);
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
         const tryRes = await fetch(url, {
           method: "POST",
@@ -2109,12 +2112,22 @@ ${sentenceContext}
 
   // ---------- Gemini API 호출 및 실전 스몰톡 문장 생성 ----------
   const keyCooldowns = {};
-  function getNextApiKey() {
+  // [v1.1.28] 재시도 키 선택: 다른 키 우선. 키가 1개뿐이고 500번대(혼잡)면 같은 키 1회 재시도
+  function pickRetryKey(keys, tried, lastStatus) {
+    const next = getNextApiKey(tried);
+    if (next) return next;
+    if (keys.length === 1 && tried.length === 1 && lastStatus >= 500) return keys[0];
+    return null;
+  }
+
+  function getNextApiKey(exclude = []) {
     const keys = (settings.keys && settings.keys.length) ? settings.keys : (settings.apiKey ? [settings.apiKey] : []);
     if (!keys.length) return null;
     const now = Date.now();
     const available = keys.filter(k => !keyCooldowns[k] || keyCooldowns[k] < now);
-    const pool = available.length ? available : keys;
+    const pool = (available.length ? available : keys).filter(k => !exclude.includes(k));
+    if (!pool.length) return null; // [v1.1.28] 이번 요청에서 이미 시도한 키는 다시 쓰지 않음
+
     const picked = pool[Math.floor(Math.random() * pool.length)];
     updateApiKeyHeaderLabel(picked); // [v1.1.26] 요청에 쓰는 키를 헤더에 표시
     return picked;
@@ -2172,8 +2185,13 @@ ${sentenceContext}
       persistSettings();
     }
     let serverErrs = 0;
-    for (let attempt = 0; attempt < Math.min(keys.length, 3); attempt++) {
-      const currentKey = getNextApiKey();
+    const tried = [];
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < Math.min(Math.max(keys.length, 2), 3); attempt++) {
+      const currentKey = pickRetryKey(keys, tried, lastStatus);
+      if (!currentKey) break;
+      if (attempt > 0 && keys.length === 1) await new Promise(r => setTimeout(r, 1500));
+      tried.push(currentKey);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(currentKey)}`;
       try {
         const res = await fetch(url, {
@@ -2186,8 +2204,9 @@ ${sentenceContext}
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          const errMsg = errData.error ? errData.error.message : `${res.status} ${res.statusText}`;
+          const errMsg = (errData.error ? errData.error.message : `${res.status} ${res.statusText}`) + (res.status >= 500 ? " [서버 혼잡: 잠시 후 다시 시도해 주세요]" : "");
           markApiKeyBlocked(currentKey, res.status);
+          lastStatus = res.status;
           if (res.status >= 500) serverErrs++;
           throw new Error(errMsg);
         }
@@ -2215,8 +2234,13 @@ ${sentenceContext}
       persistSettings();
     }
     let serverErrs = 0;
-    for (let attempt = 0; attempt < Math.min(keys.length, 3); attempt++) {
-      const currentKey = getNextApiKey();
+    const tried = [];
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < Math.min(Math.max(keys.length, 2), 3); attempt++) {
+      const currentKey = pickRetryKey(keys, tried, lastStatus);
+      if (!currentKey) break;
+      if (attempt > 0 && keys.length === 1) await new Promise(r => setTimeout(r, 1500));
+      tried.push(currentKey);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(currentKey)}`;
       try {
         const res = await fetch(url, {
@@ -2229,8 +2253,9 @@ ${sentenceContext}
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          const errMsg = errData.error ? errData.error.message : `${res.status} ${res.statusText}`;
+          const errMsg = (errData.error ? errData.error.message : `${res.status} ${res.statusText}`) + (res.status >= 500 ? " [서버 혼잡: 잠시 후 다시 시도해 주세요]" : "");
           markApiKeyBlocked(currentKey, res.status);
+          lastStatus = res.status;
           if (res.status >= 500) serverErrs++;
           throw new Error(errMsg);
         }
