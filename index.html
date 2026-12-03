@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.31</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.32</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.31</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.32</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -1679,7 +1679,9 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
 1. 한국어로 충분히 자세하게 답변할 것. 순서: 핵심 뜻 → 유사 표현/설명 → 쉬운 예문 1~2개. 길이 제한 없음.
 2. 불필요한 인사말(안녕하세요 등), 영혼 없는 칭찬 금지, 질문의 알맹이 해설에 곧바로 직결할 것.
 3. 초보자(중학 수준)도 3초 안에 직관적으로 이해할 수 있는 쉬운 어휘로 설명할 것.
-4. [상황 원문]은 학습자가 질문하는 배경(참고 자료)일 뿐입니다. 답변 내용은 원문에서 찾지 말고, 일반 영어 지식(유사 표현, 뜻, 문법, 쓰임)으로 정확히 답할 것. 질문이 원문의 특정 문장을 가리키면 그 문장을 기준으로 설명할 것.`;
+4. 먼저 판단할 것: 학습자의 질문이 [상황 원문]의 문장이나 표현과 관련 있으면(이 문장의 뜻, 이 표현의 쓰임, 원문 속 단어 등) 그 문장을 기준으로 설명할 것. 관련 없으면 [상황 원문]은 무시하고 일반 영어 지식(유사 표현, 뜻, 문법, 쓰임)으로 정확히 답할 것.
+5. 질문에 "3번"처럼 문장 번호가 있으면 항상 그 문장을 기준으로 답할 것.
+6. 판단 결과(관련 있음/없음)를 답변에 따로 적지 말 것. 바로 답변 내용만 쓸 것.`;
 
     try {
       const respText = await callModelText(prompt);
@@ -1906,7 +1908,7 @@ ${sentenceContext}
 1. 한국어로 충분히 자세하게 설명하세요. 순서: 핵심 뜻 → 유사 표현 → 쉬운 예문. 길이 제한 없음.
 2. 초보자(중학교 수준)도 쉽게 이해할 수 있는 쉬운 구어체 단어만 사용하세요.
 3. 존댓말로 부드럽게 답변하세요.
-4. [상황 원문]은 학습자가 질문하는 배경(참고 자료)일 뿐입니다. 답변은 원문에서 찾지 말고 일반 영어 지식(유사 표현, 뜻, 문법, 쓰임)으로 정확히 답하세요. 질문이 원문의 특정 문장을 가리키면 그 문장을 기준으로 설명하세요.
+4. 먼저 판단할 것: 학습자의 질문이 [상황 원문]의 문장이나 표현과 관련 있으면(이 문장의 뜻, 이 표현의 쓰임, 원문 속 단어 등) 그 문장을 기준으로 설명할 것. 관련 없으면 [상황 원문]은 무시하고 일반 영어 지식(유사 표현, 뜻, 문법, 쓰임)으로 정확히 답할 것. 판단 결과는 답변에 따로 적지 말 것.
 5. 질문이 "N번"으로 시작하면 원문 N번 문장을 가리키는 것입니다. 번호를 빼고 그 뒤 질문에만 답하세요.`;
 
       const model = settings.model || "gemini-3.5-flash-lite";
