@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.28</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.30</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.28</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.30</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -204,6 +204,7 @@
             <select id="selDisplayOrder" style="padding:4px 8px;font-size:12px;font-weight:600;background:#131a2a;color:#f8fafc;border:1px solid #334155;border-radius:6px;cursor:pointer">
               <option value="en_ko" selected>기본 (영어 ➔ 한글)</option>
               <option value="ko_en">반대 (한글 ➔ 영어)</option>
+              <option value="flip">끝에서 1탭 시 바꾸고 재시작</option>
             </select>
           </label>
           <label style="font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:5px" title="영어 문장을 부분 가려 머릿속 능동 회상 유도">
@@ -1024,7 +1025,9 @@
       const sit = activeSituation();
       if (sit && sit.sentences && sit.sentences.length > 0) {
         if (playOrder === 'random') navHistory.push(cursor);
+        const prevAutoCursor = cursor;
         cursor = getNextSentenceIndex(cursor, sit.sentences.length, true);
+        if (applyDisplayFlipOnWrap(prevAutoCursor, cursor, sit.sentences.length)) renderSentences();
         renderHud();
         renderSentencesHighlight();
         scrollToActiveCard();
@@ -1065,7 +1068,9 @@
   let isMaskRevealed = false;
   let playOrder = localStorage.getItem("g2_play_order") || "seq"; // "seq" or "random"
   let navHistory = []; // 랜덤 모드 시 이전 문장 되돌아가기용 히스토리 스택
-  let displayOrder = localStorage.getItem("g2_display_order") || "en_ko"; // "en_ko" or "ko_en"
+  let displayOrder = localStorage.getItem("g2_display_order") || "en_ko"; // "en_ko" or "ko_en" (현재 실제 표시 순서)
+  // [v1.1.29] 드롭다운 모드: "en_ko" | "ko_en" | "flip"(끝에서 1탭 시 표시 순서 뒤집고 재시작)
+  let displayOrderMode = ["en_ko", "ko_en", "flip"].includes(localStorage.getItem("g2_display_mode")) ? localStorage.getItem("g2_display_mode") : displayOrder;
   let aiQaState = { active: false, question: "", answer: "", status: "idle" }; // "idle" | "listening" | "thinking" | "answered"
   const qaSessionCache = new Map(); // [sentenceKey + "::" + normQuestion] -> cachedAnswer (스마트 Q&A 인메모리 캐시)
   let lastContextSentenceKey = "";
@@ -1471,6 +1476,16 @@
     }
   }
 
+  // [v1.1.29] 5/5 -> 1/5 복귀(순서대로 모드)일 때만 표시 순서(영어/한글)를 뒤집음. 뒤집었으면 true
+  function applyDisplayFlipOnWrap(prevIdx, nextIdx, total) {
+    if (displayOrderMode !== "flip") return false;
+    if (playOrder !== "seq") return false;
+    if (total < 2 || prevIdx !== total - 1 || nextIdx !== 0) return false;
+    displayOrder = displayOrder === "ko_en" ? "en_ko" : "ko_en";
+    localStorage.setItem("g2_display_order", displayOrder);
+    return true;
+  }
+
   function nextSentence(step) {
     isMaskRevealed = false;
     const sit = activeSituation();
@@ -1535,7 +1550,9 @@
       if (playOrder === 'random') {
         navHistory.push(cursor);
       }
+      const prevCursor = cursor;
       cursor = getNextSentenceIndex(cursor, sit.sentences.length, true);
+      if (applyDisplayFlipOnWrap(prevCursor, cursor, sit.sentences.length)) renderSentences();
       renderHud();
       renderSentencesHighlight();
       scrollToActiveCard();
@@ -2606,10 +2623,14 @@ ${levelSpecificPrompt}
 
   const selDispOrder = $("selDisplayOrder");
   if (selDispOrder) {
-    selDispOrder.value = displayOrder;
+    selDispOrder.value = displayOrderMode;
     selDispOrder.onchange = () => {
-      displayOrder = selDispOrder.value;
-      localStorage.setItem("g2_display_order", displayOrder);
+      displayOrderMode = selDispOrder.value;
+      localStorage.setItem("g2_display_mode", displayOrderMode);
+      if (displayOrderMode !== "flip") {
+        displayOrder = displayOrderMode;
+        localStorage.setItem("g2_display_order", displayOrder);
+      }
       renderSentences();
       renderHud();
       pushSentenceToGlasses();
