@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.32</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.33</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -145,7 +145,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.32</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.33</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
@@ -1526,6 +1526,13 @@
       if (aiQaState.status === 'answered') {
         // 답변 페이지에서는 1번 탭을 무시하고, 2번 탭으로만 원문 페이지 복귀
         // 답변 페이지: 1번 터치 = 다음 페이지 (마지막 페이지면 무시). 복귀는 2번 터치
+        const pages = splitAnswerPages(formatAnswerForGlasses(aiQaState.answer || ""));
+        const cur = aiQaState.page || 0;
+        if (cur < pages.length - 1) {
+          aiQaState.page = cur + 1;
+          renderHud();
+          pushAiQaToGlasses();
+        }
         return;
       }
       return;
@@ -1720,6 +1727,25 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
     });
     return out.join("\n").trim();
   }
+  const GLASSES_ANSWER_PAGE_CHARS = 220;
+  function splitAnswerPages(text) {
+    const max = GLASSES_ANSWER_PAGE_CHARS;
+    const pieces = [];
+    String(text || "").split("\n").forEach(line => {
+      let rest = line;
+      while (rest.length > max) { pieces.push(rest.slice(0, max)); rest = rest.slice(max); }
+      pieces.push(rest);
+    });
+    const pages = [];
+    let cur = "";
+    pieces.forEach(p => {
+      const cand = cur ? cur + "\n" + p : p;
+      if (cand.length > max && cur) { pages.push(cur); cur = p; } else { cur = cand; }
+    });
+    if (cur || pages.length === 0) pages.push(cur);
+    return pages;
+  }
+
   function pushAiQaToGlasses() {
     if (!window.G2 || !window.G2.isConnected()) return;
     const t = activeTopic();
@@ -1729,7 +1755,14 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
 
     if (aiQaState.status === "answered") {
       const body = formatAnswerForGlasses(aiQaState.answer || "");
-      window.G2.show(`[AI 답변 · 2번: 원문 복귀]\n${body}`);
+      if (aiQaState.pageSource !== body) { aiQaState.pageSource = body; aiQaState.page = 0; }
+      const pages = splitAnswerPages(body);
+      const idx = Math.min(aiQaState.page || 0, pages.length - 1);
+      const hasNext = idx < pages.length - 1;
+      const tag = pages.length > 1 ? ` ${idx + 1}/${pages.length}` : "";
+      const nav = hasNext ? "1번: 다음 · " : "";
+      console.log(`[G2 answer] page ${idx + 1}/${pages.length}, chars=${body.length}`);
+      window.G2.show(`[AI 답변${tag} · ${nav}2번: 원문 복귀]\n${pages[idx]}`, true);
       return;
     }
 
@@ -2838,16 +2871,19 @@ async function flushShow() {
   sending = false;
   if (pendingText !== null) flushShow();
 }
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`timeout ${ms}ms`)), ms))]);
+}
 async function sendText(text) {
   const plain = { containerID: 1, containerName: "live_sub", contentOffset: 0, contentLength: text.length, content: text };
   try {
     if (typeof bridge.textContainerUpgrade === "function") {
       const obj = typeof EvenSDK.TextContainerUpgrade === "function" ? new EvenSDK.TextContainerUpgrade(plain) : plain;
-      await bridge.textContainerUpgrade(obj);
+      await withTimeout(bridge.textContainerUpgrade(obj), 2500);
     } else if (typeof bridge.updatePageContainer === "function") {
-      await bridge.updatePageContainer(makePayload(text));
+      await withTimeout(bridge.updatePageContainer(makePayload(text)), 2500);
     }
-  } catch (e) { console.warn("G2 화면 전송 실패:", e); }
+  } catch (e) { console.warn(`G2 화면 전송 실패 (${text.length}자):`, e); }
 }
 
 (async () => {
