@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.39</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.41</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,8 +148,9 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.39</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.41</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
+    <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
       <span id="micHeaderIcon">🎙️</span>
       <span id="micHeaderTxt">👓 이븐 안경 마이크</span>
@@ -1327,7 +1328,7 @@
           <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}${sit.level ? `(${escapeHtml(sit.level)})` : ''}</span>
           <span style="display:flex;align-items:center;gap:6px">
             ${maskLevel !== '100' ? `<span style="font-size:11px;color:${isMaskRevealed ? '#34d399' : '#fbbf24'}">${isMaskRevealed ? '👀 정답 공개' : '🧠 B(나) ' + maskLevel + '% 보이기'}</span>` : ''}
-            <span>${cursor + 1}/${sit.sentences.length}</span>
+            <span>${cursor + 1}/${sit.sentences.length}</span><span style="font-size:11px;color:#94a3b8">${glassesBatteryWeb()}</span>
           </span>
         </div>
         <div class="h-scroll">
@@ -1365,7 +1366,7 @@
         <span style="display:flex;align-items:center;gap:6px">
           ${isAutoCycling ? `<span style="font-size:11px;color:#34d399">▶ ${cycleSeconds}s</span>` : ''}
           ${maskLevel !== '100' ? `<span style="font-size:11px;color:${isMaskRevealed ? '#34d399' : '#fbbf24'}">${isMaskRevealed ? '👀 정답 공개' : '🧠 ' + maskLevel + '% 보이기'}</span>` : ''}
-          <span>${cursor + 1}/${sit.sentences.length}</span>
+          <span>${cursor + 1}/${sit.sentences.length}</span><span style="font-size:11px;color:#94a3b8">${glassesBatteryWeb()}</span>
         </span>
       </div>
       <div class="h-scroll">
@@ -1405,7 +1406,7 @@
       });
 
       return [
-        `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}]`,
+        `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${glassesBatteryTag()}]`,
         ...dialLines,
         tipBlock
       ].filter(Boolean).join("\n");
@@ -1429,7 +1430,7 @@
     });
 
     return [
-      `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}]`,
+      `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${glassesBatteryTag()}]`,
       triggerLine,
       ...bodyLines,
       "---",
@@ -2812,6 +2813,77 @@ function makePayload(content) {
     : { containerTotalNum: 1, textObject: [textObj] };
 }
 
+// v1.1.40: 안경 배터리 잔량을 PC 헤더에 표시 (번역 앱과 같은 SDK 방식)
+let glassesBattery = null;
+let batteryBound = false;
+let batteryTimer = null;
+function batteryToPercent(v) {
+  const n = typeof v === "string" ? parseFloat(v) : v;
+  if (typeof n !== "number" || !isFinite(n)) return null;
+  const pct = (n > 0 && n < 1) ? n * 100 : n;
+  return Math.max(0, Math.min(100, Math.round(pct)));
+}
+function parseGlassesBattery(o, depth = 0) {
+  if (!o || typeof o !== "object" || depth > 5) return null;
+  for (const key of Object.keys(o)) {
+    const val = o[key];
+    if (/batt/i.test(key)) {
+      const direct = batteryToPercent(val);
+      if (direct !== null) return direct;
+      if (val && typeof val === "object") {
+        for (const k2 of Object.keys(val)) {
+          if (/level|percent|soc|capacity|value/i.test(k2)) {
+            const n2 = batteryToPercent(val[k2]);
+            if (n2 !== null) return n2;
+          }
+        }
+      }
+    }
+  }
+  for (const key of Object.keys(o)) {
+    const val = o[key];
+    if (val && typeof val === "object") {
+      const found = parseGlassesBattery(val, depth + 1);
+      if (found !== null) return found;
+    }
+  }
+  return null;
+}
+function renderBatteryBadge() {
+  const el = $("batteryBadge");
+  if (el) el.textContent = "🔋 " + (glassesBattery === null ? "--%" : glassesBattery + "%");
+  // 웹 HUD와 안경 첫 줄도 함께 갱신 (안경은 다음 화면 전송 때 반영)
+  if (typeof renderHud === "function") { try { renderHud(); } catch (e) {} }
+}
+function glassesBatteryTag() {
+  return glassesBattery === null ? "" : ` · BAT ${glassesBattery}%`;
+}
+function glassesBatteryWeb() {
+  return "🔋 " + (glassesBattery === null ? "--%" : glassesBattery + "%");
+}
+async function refreshGlassesBattery() {
+  if (!bridge || typeof bridge.getDeviceInfo !== "function") return;
+  try {
+    const info = await bridge.getDeviceInfo();
+    const v = parseGlassesBattery(info);
+    if (v !== null) { glassesBattery = v; renderBatteryBadge(); }
+  } catch (e) { /* 다음 주기에 재시도 */ }
+}
+async function bindBattery() {
+  if (!bridge) return;
+  await refreshGlassesBattery();
+  if (!batteryTimer) batteryTimer = setInterval(refreshGlassesBattery, 60000);
+  if (!batteryBound && typeof bridge.onDeviceStatusChanged === "function") {
+    batteryBound = true;
+    bridge.onDeviceStatusChanged((st) => {
+      const v = parseGlassesBattery(st);
+      if (v === null || v === glassesBattery) return;
+      glassesBattery = v;
+      renderBatteryBadge();
+    });
+  }
+}
+
 async function connect() {
   if (!bridge) {
     bridge = await EvenSDK.waitForEvenAppBridge();
@@ -2828,6 +2900,7 @@ async function connect() {
       });
     }
   }
+  bindBattery();
   if (!startupTried && bridge) {
     startupTried = true;
     try {
