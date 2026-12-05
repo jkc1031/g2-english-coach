@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.41</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.44</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.41</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.44</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -1328,7 +1328,7 @@
           <span>${escapeHtml(t.name)} > ${escapeHtml(sit.title)}${sit.level ? `(${escapeHtml(sit.level)})` : ''}</span>
           <span style="display:flex;align-items:center;gap:6px">
             ${maskLevel !== '100' ? `<span style="font-size:11px;color:${isMaskRevealed ? '#34d399' : '#fbbf24'}">${isMaskRevealed ? '👀 정답 공개' : '🧠 B(나) ' + maskLevel + '% 보이기'}</span>` : ''}
-            <span>${cursor + 1}/${sit.sentences.length}</span><span style="font-size:11px;color:#94a3b8">${glassesBatteryWeb()}</span>
+            <span>${cursor + 1}/${sit.sentences.length}</span><span style="font-size:11px;color:#94a3b8">${batteryWebSafe()}</span>
           </span>
         </div>
         <div class="h-scroll">
@@ -1366,7 +1366,7 @@
         <span style="display:flex;align-items:center;gap:6px">
           ${isAutoCycling ? `<span style="font-size:11px;color:#34d399">▶ ${cycleSeconds}s</span>` : ''}
           ${maskLevel !== '100' ? `<span style="font-size:11px;color:${isMaskRevealed ? '#34d399' : '#fbbf24'}">${isMaskRevealed ? '👀 정답 공개' : '🧠 ' + maskLevel + '% 보이기'}</span>` : ''}
-          <span>${cursor + 1}/${sit.sentences.length}</span><span style="font-size:11px;color:#94a3b8">${glassesBatteryWeb()}</span>
+          <span>${cursor + 1}/${sit.sentences.length}</span><span style="font-size:11px;color:#94a3b8">${batteryWebSafe()}</span>
         </span>
       </div>
       <div class="h-scroll">
@@ -1390,6 +1390,13 @@
     }
   }
 
+  // 배터리 문구 래퍼: 모듈 스크립트 함수는 여기서 직접 보이지 않으므로 window 경유 + 안전 호출
+  function batteryTagSafe() {
+    try { return typeof window.glassesBatteryTag === "function" ? window.glassesBatteryTag() : ""; } catch (e) { return ""; }
+  }
+  function batteryWebSafe() {
+    try { return typeof window.glassesBatteryWeb === "function" ? window.glassesBatteryWeb() : "🔋 --%"; } catch (e) { return "🔋 --%"; }
+  }
   function glassesSentenceText(t, sit, s, idx) {
     const tipBlock = formatTipForGlasses(s.tip);
 
@@ -1406,7 +1413,7 @@
       });
 
       return [
-        `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${glassesBatteryTag()}]`,
+        `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${batteryTagSafe()}]`,
         ...dialLines,
         tipBlock
       ].filter(Boolean).join("\n");
@@ -1430,7 +1437,7 @@
     });
 
     return [
-      `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${glassesBatteryTag()}]`,
+      `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${batteryTagSafe()}]`,
       triggerLine,
       ...bodyLines,
       "---",
@@ -2780,7 +2787,8 @@ ${levelSpecificPrompt}
     r1SingleTap: handleR1SingleTap,
     r1DoubleTap: handleR1DoubleTap,
     r1LongPress: handleR1LongPress,
-    nextSentence: (step) => nextSentence(step)
+    nextSentence: (step) => nextSentence(step),
+    refreshForBattery: () => { renderHud(); pushSentenceToGlasses(); }
   };
 
   // [핵심 해결] DOM 요소가 스크립트 상단에 이미 존재하므로 지체 없이 즉시 동기 실행!
@@ -2827,7 +2835,7 @@ function parseGlassesBattery(o, depth = 0) {
   if (!o || typeof o !== "object" || depth > 5) return null;
   for (const key of Object.keys(o)) {
     const val = o[key];
-    if (/batt/i.test(key)) {
+    if (/batt|charge|soc/i.test(key)) {
       const direct = batteryToPercent(val);
       if (direct !== null) return direct;
       if (val && typeof val === "object") {
@@ -2849,25 +2857,37 @@ function parseGlassesBattery(o, depth = 0) {
   }
   return null;
 }
+let lastBatteryShown = undefined;
+let batteryRetryLeft = 10;
 function renderBatteryBadge() {
   const el = $("batteryBadge");
   if (el) el.textContent = "🔋 " + (glassesBattery === null ? "--%" : glassesBattery + "%");
-  // 웹 HUD와 안경 첫 줄도 함께 갱신 (안경은 다음 화면 전송 때 반영)
-  if (typeof renderHud === "function") { try { renderHud(); } catch (e) {} }
+  if (glassesBattery === lastBatteryShown) return;
+  lastBatteryShown = glassesBattery;
+  // 값이 바뀌었을 때만 웹 HUD와 안경 화면 첫 줄을 새로 그림
+  try { window.CoachApp && window.CoachApp.refreshForBattery && window.CoachApp.refreshForBattery(); } catch (e) {}
 }
 function glassesBatteryTag() {
-  return glassesBattery === null ? "" : ` · BAT ${glassesBattery}%`;
+  return ` · BAT ${glassesBattery === null ? "--" : glassesBattery}%`;
 }
 function glassesBatteryWeb() {
   return "🔋 " + (glassesBattery === null ? "--%" : glassesBattery + "%");
 }
+window.glassesBatteryTag = glassesBatteryTag;
+window.glassesBatteryWeb = glassesBatteryWeb;
 async function refreshGlassesBattery() {
   if (!bridge || typeof bridge.getDeviceInfo !== "function") return;
   try {
     const info = await bridge.getDeviceInfo();
+    console.log("[G2 battery] getDeviceInfo raw:", JSON.stringify(info));
     const v = parseGlassesBattery(info);
-    if (v !== null) { glassesBattery = v; renderBatteryBadge(); }
-  } catch (e) { /* 다음 주기에 재시도 */ }
+    if (v !== null) { glassesBattery = v; batteryRetryLeft = 0; renderBatteryBadge(); }
+  } catch (e) { /* 아래에서 재시도 */ }
+  // 처음 연결 직후에는 값이 늦게 오는 경우가 있어 값이 없으면 5초 뒤 다시 조회
+  if (glassesBattery === null && batteryRetryLeft > 0) {
+    batteryRetryLeft--;
+    setTimeout(refreshGlassesBattery, 5000);
+  }
 }
 async function bindBattery() {
   if (!bridge) return;
@@ -2900,7 +2920,6 @@ async function connect() {
       });
     }
   }
-  bindBattery();
   if (!startupTried && bridge) {
     startupTried = true;
     try {
@@ -2909,6 +2928,7 @@ async function connect() {
       console.warn("createStartUpPageContainer 실패:", e);
     }
   }
+  bindBattery();
   return bridge;
 }
 
