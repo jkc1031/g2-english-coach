@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.44</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.54</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.44</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.54</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -220,7 +220,19 @@
               <option value="30">30% 보이기 (70% 빈칸)</option>
             </select>
           </label>
-          <button id="btnAutoCycle" class="primary" style="padding:5px 12px;font-size:11px;border-radius:6px;cursor:pointer">▶ 자동 순환 시작</button>
+          <button id="btnSound" class="ghost" title="켜면 문장을 영어로 소리 내어 읽습니다 (자동시작과 별개)" style="padding:4px 10px;font-size:12px;font-weight:600;border-radius:6px;cursor:pointer">🔊 음성출력 OFF</button>
+          <label class="row" style="gap:4px;align-items:center;font-size:11px;color:#94a3b8">🗣️ 음성:
+            <select id="selVoice" style="padding:4px 6px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px;max-width:200px"></select>
+          </label>
+          <button id="btnVoicePreview" class="ghost" title="선택한 음성으로 샘플 문장을 들어봅니다" style="padding:4px 10px;font-size:12px;font-weight:600;border-radius:6px;cursor:pointer">▶ 음성 미리듣기</button>
+          <label class="row" style="gap:4px;align-items:center;font-size:11px;color:#94a3b8">📖 읽기:
+            <select id="selReadMode" style="padding:4px 6px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px">
+              <option value="before">👈 넘기기 전에 읽기</option>
+              <option value="after">👉 넘긴 후 읽기 (기본)</option>
+              <option value="both">🔁 전후 모두 읽기</option>
+            </select>
+          </label>
+          <button id="btnAutoCycle" class="ghost" title="켜면 노출 주기마다 문장이 자동으로 넘어갑니다 (음성출력과 별개)" style="padding:5px 12px;font-size:11px;font-weight:600;border-radius:6px;cursor:pointer">🔁 자동시작 OFF</button>
           <div class="row" style="gap:4px;align-items:center">
             <span style="font-size:11px;color:#94a3b8">⏱️ 노출 주기:</span>
             <select id="selCycleSeconds" style="padding:4px 8px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px;cursor:pointer">
@@ -452,6 +464,8 @@
   } catch (e) {}
 
   let busy = false;
+  let soundOn = false; // 🔊 음성출력: 항상 OFF로 시작 (자동시작과 별개)
+  let lastSpokenKey = undefined; // 마지막으로 읽은 문장 위치 (중복 재생 방지)
   let cursor = 0;            // 현재 G2 화면에 보이는 문장 번호
   let r1ShowDetail = false;  // R1 링 길게 터치 시 상세팁(유사표현/뉘앙스) 펼치기 토글
 
@@ -898,6 +912,7 @@
         if (cursor === i && maskLevel !== '100') {
           isMaskRevealed = !isMaskRevealed;
         } else {
+          speakLeaving();
           cursor = i;
           isMaskRevealed = false;
         }
@@ -1027,6 +1042,7 @@
     cycleTimer = setTimeout(() => {
       if (!isAutoCycling) return;
       isMaskRevealed = false;
+      speakLeaving(); // 📖 넘기기 전 읽기: 자동 순환 타이머에서도 동일하게 적용
       const sit = activeSituation();
       if (sit && sit.sentences && sit.sentences.length > 0) {
         if (playOrder === 'random') navHistory.push(cursor);
@@ -1047,11 +1063,11 @@
     const badge = $("studyStatusBadge");
     if (playBtn) {
       if (isAutoCycling) {
-        playBtn.textContent = "⏸ 자동 순환 정지";
-        playBtn.className = "danger";
-      } else {
-        playBtn.textContent = "▶ 자동 순환 시작";
+        playBtn.textContent = "🔁 자동시작 ON";
         playBtn.className = "primary";
+      } else {
+        playBtn.textContent = "🔁 자동시작 OFF";
+        playBtn.className = "ghost";
       }
     }
     if (badge) {
@@ -1091,6 +1107,162 @@
       if (m[0]) tokens.push(m[0]);
     }
     return tokens;
+  }
+
+  // ---------- 🔊 사운드 (폰 스피커, 영어 음성 읽기) ----------
+  function speechSupported() {
+    return typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined";
+  }
+  function stopSpeaking() {
+    try { if (speechSupported()) window.speechSynthesis.cancel(); } catch (e) { /* 무시 */ }
+  }
+  // 영어 문장 목록을 순서대로 보통 속도로 읽습니다. 새로 시작할 때 이전 소리는 모두 끊습니다.
+  // 🗣️ 음성 선택: 기기에 있는 영어 음성(en-*) 목록 중에서 고릅니다. 저장값이 없으면 en-US 자동 선택.
+  let voiceName = localStorage.getItem("g2_voice_name") || "";
+  function getEnglishVoices() {
+    if (!speechSupported()) return [];
+    try {
+      return (window.speechSynthesis.getVoices() || []).filter((v) => /^en([-_]|$)/i.test(v.lang));
+    } catch (e) { return []; }
+  }
+  function pickVoice() {
+    const vs = getEnglishVoices();
+    return vs.find((v) => v.name === voiceName) || vs.find((v) => /^en[-_]US/i.test(v.lang)) || vs[0] || null;
+  }
+  function renderVoiceSelect() {
+    const sel = $("selVoice");
+    if (!sel) return;
+    const vs = getEnglishVoices();
+    const cur = pickVoice();
+    sel.innerHTML = "";
+    if (!vs.length) {
+      const o = document.createElement("option");
+      o.value = ""; o.textContent = "영어 음성 없음(기기 설정 확인)";
+      sel.appendChild(o);
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    vs.forEach((v) => {
+      const o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = `${v.name} (${v.lang})`;
+      sel.appendChild(o);
+    });
+    sel.value = cur ? cur.name : vs[0].name;
+  }
+  function setVoiceName(name) {
+    voiceName = name || "";
+    localStorage.setItem("g2_voice_name", voiceName);
+  }
+  // 📖 읽기 방식: before=넘기기 전 읽기, after=넘긴 후 읽기(기본), both=전후 모두
+  let readMode = localStorage.getItem("g2_read_mode") || "after";
+  function setReadMode(m) {
+    readMode = ["before", "after", "both"].includes(m) ? m : "after";
+    localStorage.setItem("g2_read_mode", readMode);
+  }
+  // 문장을 넘기기 직전에 호출: 지금 보이는 문장을 읽습니다 (before/both 모드에서만)
+  // 📱 모바일 브라우저는 사용자 터치 없이(타이머) 음성을 막는 경우가 많습니다.
+  // 버튼을 누를 때 무음 음성 한 번으로 음성 엔진을 열어 둡니다.
+  function unlockSpeech() {
+    if (!speechSupported()) return;
+    try {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      u.lang = "en-US";
+      window.speechSynthesis.speak(u);
+      window.speechSynthesis.resume();
+    } catch (e) { console.warn("[Sound] 음성 열기 실패:", e); }
+  }
+  function speakLeaving() {
+    if (readMode !== "before" && readMode !== "both") return;
+    const sit = activeSituation();
+    if (!sit || !sit.sentences || !sit.sentences.length) return;
+    const idx = Math.min(Math.max(cursor, 0), sit.sentences.length - 1);
+    speakEnglishList(currentSpeakTexts(sit.sentences[idx]), false, false);
+  }
+  // keepQueue=true 이면 이전 읽기를 끊지 않고 뒤에 이어 붙입니다 (both 모드: 지나간 문장 → 새 문장)
+  function showSpeechDiag(msg) {
+    let box = $("speechDiag");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "speechDiag";
+      box.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;background:#7f1d1d;color:#fff;font-size:12px;padding:6px 10px;border-radius:8px;max-width:80%";
+      document.body.appendChild(box);
+    }
+    box.textContent = msg;
+    box.style.display = "block";
+    clearTimeout(showSpeechDiag._t);
+    showSpeechDiag._t = setTimeout(() => { box.style.display = "none"; }, 4000);
+  }
+  function speakEnglishList(texts, force, keepQueue) {
+    if (!(soundOn || force) || !speechSupported()) {
+      if (isAutoCycling) showSpeechDiag("🔇 소리 OFF 상태라 자동 재생 안 함");
+      return;
+    }
+    const list = (texts || []).map((t) => String(t || "").trim()).filter(Boolean);
+    if (!list.length) return;
+    try {
+      if (!keepQueue) window.speechSynthesis.cancel();
+      try { window.speechSynthesis.resume(); } catch (e) { /* 무시 */ }
+      const voice = pickVoice();
+      let startedAny = false;
+      list.forEach((text) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.onstart = () => { startedAny = true; if (isAutoCycling) showSpeechDiag("🔊 재생 중: " + text.slice(0, 24)); };
+        u.lang = voice ? voice.lang : "en-US";
+        u.onerror = (ev) => {
+          console.warn("[Sound] 음성 오류:", ev && ev.error);
+          if (ev && ev.error !== "interrupted" && ev.error !== "canceled") showSpeechDiag("⚠️ 음성 오류: " + (ev.error || "unknown") + " (화면을 한 번 터치해 보세요)");
+        };
+        if (voice) u.voice = voice;
+        u.rate = 1.0;
+        u.pitch = 1.0;
+        u.volume = 1.0;
+        window.speechSynthesis.speak(u);
+      });
+      if (isAutoCycling) {
+        setTimeout(() => {
+          if (!startedAny && !window.speechSynthesis.speaking) {
+            showSpeechDiag("🚫 폰 브라우저가 자동 재생을 막음. 화면을 한 번 터치한 뒤 다시 기다려 보세요");
+          }
+        }, 1500);
+      }
+    } catch (e) { console.warn("[Sound] 재생 실패:", e); showSpeechDiag("⚠️ 재생 실패: " + (e && e.message || e)); }
+  }
+  // 현재 카드의 영어 문장을 모두 읽습니다. 대화형(dialogue)이면 1~4번 대화 줄을 차례로 읽습니다.
+  function currentSpeakTexts(s) {
+    if (!s) return [];
+    if (s.dialogue && s.dialogue.length) {
+      return s.dialogue.map((item) => item && item.en).filter(Boolean);
+    }
+    return [s.en];
+  }
+  // 문장 위치(상황+번호)가 바뀔 때만 한 번 읽습니다. 가리기/표시 방식 변경에는 다시 읽지 않습니다.
+  function maybeSpeakCurrent(sit) {
+    if (!sit || !sit.sentences || !sit.sentences.length) return;
+    const idx = Math.min(Math.max(cursor, 0), sit.sentences.length - 1);
+    const key = `${sit.id || sit.title}|${idx}`;
+    if (key === lastSpokenKey) return;
+    const first = lastSpokenKey === undefined;
+    lastSpokenKey = key;
+    if (first) return; // 페이지를 처음 열었을 때는 자동으로 읽지 않음
+    if (readMode !== "after" && readMode !== "both") return;
+    // 가리기 설정과 무관하게 원문 전체를 읽습니다.
+    speakEnglishList(currentSpeakTexts(sit.sentences[idx]), false, readMode === "both");
+  }
+  function renderSoundButton() {
+    const b = $("btnSound");
+    if (!b) return;
+    b.textContent = soundOn ? "🔊 음성출력 ON" : "🔊 음성출력 OFF";
+    b.classList.toggle("primary", soundOn);
+    b.classList.toggle("ghost", !soundOn);
+  }
+  function setSoundOn(on) {
+    soundOn = !!on;
+    if (soundOn) unlockSpeech();
+    if (!soundOn) stopSpeaking();
+    renderSoundButton();
   }
 
   function maskSentence(text, forceReveal) {
@@ -1215,6 +1387,7 @@
         el.addEventListener('click', () => {
           const i = Number(el.getAttribute('data-idx'));
           if (Number.isNaN(i)) return;
+          if (i !== cursor) speakLeaving();
           cursor = i;
           renderHud();
         });
@@ -1243,6 +1416,7 @@
 
     const t = activeTopic();
     const sit = activeSituation();
+    maybeSpeakCurrent(sit);
     if (!t || !sit) {
       hud.innerHTML = `<div class="h-msg">주제와 상황을 선택하세요<br><span style="font-size:12px;color:#2a8a57">아래 상황실에서 원하는 상황을 클릭하세요</span></div>`;
       return;
@@ -1500,6 +1674,7 @@
 
   function nextSentence(step) {
     isMaskRevealed = false;
+    speakLeaving();
     const sit = activeSituation();
     if (!sit || !sit.sentences || !sit.sentences.length) return;
     const n = sit.sentences.length;
@@ -1543,6 +1718,9 @@
       return;
     }
 
+    // [Method B] 1번 탭은 지금 나오는 소리를 즉시 끊습니다. 아래에서 다음 문장이 바로 새로 읽힙니다.
+    stopSpeaking();
+
     // 1. 문장 가리기 모드에서 아직 정답이 안 열렸을 때: 1번 터치는 [정답 즉시 보기]
     if (maskLevel !== '100' && !isMaskRevealed) {
       isMaskRevealed = true;
@@ -1557,6 +1735,7 @@
 
     // 2. 100% 다보이기 상태이거나 이미 정답이 공개된 상태: 다음 문장으로 이동 (5/5 -> 1/5 루프 & 랜덤)
     isMaskRevealed = false;
+    speakLeaving();
     const sit = activeSituation();
     if (sit && sit.sentences && sit.sentences.length > 0) {
       if (playOrder === 'random') {
@@ -1582,6 +1761,8 @@
     }
 
     // 이전 문장 이동: 1/5에서 2번 터치 시 5/5로 순환, 랜덤 시 이전 기록 복귀
+    stopSpeaking();
+    speakLeaving();
     isMaskRevealed = false;
     const sit = activeSituation();
     if (sit && sit.sentences && sit.sentences.length > 0) {
@@ -2666,6 +2847,27 @@ ${levelSpecificPrompt}
       pushSentenceToGlasses();
     };
   }
+
+  renderSoundButton();
+  const btnSound = $("btnSound");
+  if (btnSound) { btnSound.onclick = () => setSoundOn(!soundOn); } // 음성출력 별도 토글
+  document.addEventListener("pointerdown", () => { if (soundOn) unlockSpeech(); }, { passive: true });
+  renderVoiceSelect();
+  if (speechSupported()) {
+    try { window.speechSynthesis.onvoiceschanged = renderVoiceSelect; } catch (e) { /* 무시 */ }
+  }
+  const selVoice = $("selVoice");
+  if (selVoice) selVoice.onchange = () => { setVoiceName(selVoice.value); };
+  const selReadMode = $("selReadMode");
+  if (selReadMode) {
+    selReadMode.value = readMode;
+    selReadMode.onchange = () => setReadMode(selReadMode.value);
+  }
+  const btnVoicePreview = $("btnVoicePreview");
+  if (btnVoicePreview) btnVoicePreview.onclick = () => {
+    if (!speechSupported()) { alert("이 브라우저는 음성 읽기를 지원하지 않습니다."); return; }
+    speakEnglishList(["Hello. Nice to meet you. How are you today?"], true);
+  };
 
   const selMask = $("selMaskLevel");
   if (selMask) {
