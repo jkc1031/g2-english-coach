@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.54</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.55</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.54</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.55</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -225,6 +225,12 @@
             <select id="selVoice" style="padding:4px 6px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px;max-width:200px"></select>
           </label>
           <button id="btnVoicePreview" class="ghost" title="선택한 음성으로 샘플 문장을 들어봅니다" style="padding:4px 10px;font-size:12px;font-weight:600;border-radius:6px;cursor:pointer">▶ 음성 미리듣기</button>
+          <label class="row" style="gap:4px;align-items:center;font-size:11px;color:#94a3b8">🔈 출력:
+            <select id="selVoiceEngine" style="padding:4px 6px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px">
+              <option value="web">웹 브라우저 음성</option>
+              <option value="macrodroid">폰 MacroDroid TTS</option>
+            </select>
+          </label>
           <label class="row" style="gap:4px;align-items:center;font-size:11px;color:#94a3b8">📖 읽기:
             <select id="selReadMode" style="padding:4px 6px;font-size:11px;background:#131a2a;color:#34d399;font-weight:600;border:1px solid #059669;border-radius:6px">
               <option value="before">👈 넘기기 전에 읽기</option>
@@ -464,6 +470,13 @@
   } catch (e) {}
 
   let busy = false;
+  // 📱 MacroDroid 폰 TTS (v1.1.55)
+  const MACRODROID_TTS_URL = "https://trigger.macrodroid.com/d3dddfe1-5870-4efa-b864-7322657885a8/even_tts";
+  let mdQueue = [];
+  let mdTimer = null;
+  function getVoiceEngine() {
+    return localStorage.getItem("g2_voice_engine") === "macrodroid" ? "macrodroid" : "web";
+  }
   let soundOn = false; // 🔊 음성출력: 항상 OFF로 시작 (자동시작과 별개)
   let lastSpokenKey = undefined; // 마지막으로 읽은 문장 위치 (중복 재생 방지)
   let cursor = 0;            // 현재 G2 화면에 보이는 문장 번호
@@ -1114,6 +1127,8 @@
     return typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined";
   }
   function stopSpeaking() {
+    mdQueue = [];
+    if (mdTimer) { clearTimeout(mdTimer); mdTimer = null; }
     try { if (speechSupported()) window.speechSynthesis.cancel(); } catch (e) { /* 무시 */ }
   }
   // 영어 문장 목록을 순서대로 보통 속도로 읽습니다. 새로 시작할 때 이전 소리는 모두 끊습니다.
@@ -1196,12 +1211,14 @@
     showSpeechDiag._t = setTimeout(() => { box.style.display = "none"; }, 4000);
   }
   function speakEnglishList(texts, force, keepQueue) {
-    if (!(soundOn || force) || !speechSupported()) {
+    if (!(soundOn || force)) {
       if (isAutoCycling) showSpeechDiag("🔇 소리 OFF 상태라 자동 재생 안 함");
       return;
     }
     const list = (texts || []).map((t) => String(t || "").trim()).filter(Boolean);
     if (!list.length) return;
+    if (getVoiceEngine() === "macrodroid") { speakViaMacroDroid(list, keepQueue); return; }
+    if (!speechSupported()) return;
     try {
       if (!keepQueue) window.speechSynthesis.cancel();
       try { window.speechSynthesis.resume(); } catch (e) { /* 무시 */ }
@@ -1229,6 +1246,39 @@
         }, 1500);
       }
     } catch (e) { console.warn("[Sound] 재생 실패:", e); showSpeechDiag("⚠️ 재생 실패: " + (e && e.message || e)); }
+  }
+  // 📱 폰 MacroDroid로 문장 보내기 (한 줄씩 순서대로, 줄 사이 간격 확보)
+  function speakViaMacroDroid(list, keepQueue) {
+    if (!keepQueue) {
+      mdQueue = [];
+      if (mdTimer) { clearTimeout(mdTimer); mdTimer = null; }
+    }
+    list.forEach((t) => mdQueue.push(t));
+    if (!mdTimer) mdPumpMacroDroid();
+  }
+  function mdPumpMacroDroid() {
+    mdTimer = null;
+    const text = mdQueue.shift();
+    if (!text) return;
+    sendToMacroDroid(text);
+    const words = text.split(" ").length;
+    const wait = Math.max(1500, words * 450); // 대략적인 읽기 시간 (정확한 완료 신호는 없음)
+    mdTimer = setTimeout(mdPumpMacroDroid, wait);
+  }
+  function sendToMacroDroid(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    const url = MACRODROID_TTS_URL + "?text=" + encodeURIComponent(clean);
+    // 3/3 ─ 전송 실패(네트워크) 진단. no-cors라 성공 응답은 확인할 수 없습니다.
+    if (isAutoCycling) showSpeechDiag("📡 폰으로 전송: " + clean.slice(0, 24));
+    try {
+      fetch(url, { mode: "no-cors", cache: "no-store" }).catch((err) => {
+        console.warn("[MacroDroid] 전송 실패:", err);
+        showSpeechDiag("⚠️ MacroDroid 전송 실패: 인터넷 연결 또는 매크로 주소를 확인하세요");
+      });
+    } catch (e) {
+      showSpeechDiag("⚠️ MacroDroid 전송 오류: " + (e && e.message || e));
+    }
   }
   // 현재 카드의 영어 문장을 모두 읽습니다. 대화형(dialogue)이면 1~4번 대화 줄을 차례로 읽습니다.
   function currentSpeakTexts(s) {
@@ -2853,6 +2903,11 @@ ${levelSpecificPrompt}
   if (btnSound) { btnSound.onclick = () => setSoundOn(!soundOn); } // 음성출력 별도 토글
   document.addEventListener("pointerdown", () => { if (soundOn) unlockSpeech(); }, { passive: true });
   renderVoiceSelect();
+  const selEngine = $("selVoiceEngine");
+  if (selEngine) {
+    selEngine.value = getVoiceEngine();
+    selEngine.onchange = () => { localStorage.setItem("g2_voice_engine", selEngine.value); };
+  }
   if (speechSupported()) {
     try { window.speechSynthesis.onvoiceschanged = renderVoiceSelect; } catch (e) { /* 무시 */ }
   }
