@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.55</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.56</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.55</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.56</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -1741,6 +1741,7 @@
   }
 
   function closeAiQaOverlay() {
+    aiQaPagesSrc = null;
     stopMicMeter();
     clearQaAutoCloseTimer();
     isR1Holding = false;
@@ -1761,8 +1762,10 @@
       }
       // 답변이 완전히 화면에 표시된 상태(status === 'answered')에서만 1번 탭으로 학습 화면 복귀 허용
       if (aiQaState.status === 'answered') {
-        // 답변 페이지에서는 1번 탭을 무시하고, 2번 탭으로만 원문 페이지 복귀
-        // 답변 화면에서는 1번 탭을 무시하고, 2번 탭으로만 원문 페이지 복귀
+        // [v1.1.56] 1번: 다음 페이지 / 마지막 페이지에서 1번이면 첫 페이지로
+        const n = getAiQaPages().length;
+        aiQaPageIndex = (aiQaPageIndex + 1) % n;
+        pushAiQaToGlasses();
         return;
       }
       return;
@@ -1806,6 +1809,16 @@
 
   function handleR1DoubleTap() {
     if (aiQaState.active) {
+      // [v1.1.56] 2번: 중간 페이지면 직전 페이지 / 첫 페이지와 마지막 페이지면 원문 복귀
+      if (aiQaState.status === 'answered') {
+        const n = getAiQaPages().length;
+        const p = Math.min(aiQaPageIndex, n - 1);
+        if (p > 0 && p < n - 1) {
+          aiQaPageIndex = p - 1;
+          pushAiQaToGlasses();
+          return;
+        }
+      }
       closeAiQaOverlay();
       return;
     }
@@ -1953,6 +1966,9 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
       .replace(/→/g, "->")
       .replace(/\*\*/g, "")
       .replace(/^#+\s*/gm, "")
+      .replace(/^\s*[*•]\s+/gm, "- ")
+      .replace(/^\s*(-{3,}|_{3,}|\*{3,})\s*$/gm, "")
+      .replace(/\*/g, "")
       .replace(/[^\x20-\x7E\uAC00-\uD7A3\u3131-\u318E\n]/g, "")
       .split("\n")
       .map(line => line.replace(/[ \t]+/g, " ").trim());
@@ -1963,6 +1979,51 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
     });
     return out.join("\n").trim();
   }
+  // [v1.1.56] 안경 답변 페이지 나누기: 페이지당 최대 AI_PAGE_MAX자, 문장 단위로 자르고 넘치면 강제 분할
+  const AI_PAGE_MAX = 200;
+  let aiQaPages = [""];
+  let aiQaPageIndex = 0;
+  let aiQaPagesSrc = null;
+  function paginateAnswerForGlasses(body) {
+    const paras = String(body || "").split("\n").filter(p => p.trim() !== "");
+    const chunks = [];
+    paras.forEach(p => {
+      if (p.length <= AI_PAGE_MAX) { chunks.push(p); return; }
+      const sents = p.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [p];
+      let cur = "";
+      sents.forEach(raw => {
+        let s2 = raw.trim();
+        while (s2.length > AI_PAGE_MAX) {
+          if (cur) { chunks.push(cur); cur = ""; }
+          chunks.push(s2.slice(0, AI_PAGE_MAX));
+          s2 = s2.slice(AI_PAGE_MAX).trim();
+        }
+        if (!s2) return;
+        if (cur && (cur + " " + s2).length > AI_PAGE_MAX) { chunks.push(cur); cur = s2; }
+        else cur = cur ? cur + " " + s2 : s2;
+      });
+      if (cur) chunks.push(cur);
+    });
+    const pages = [];
+    let page = "";
+    chunks.forEach(c => {
+      const joined = page ? page + "\n" + c : c;
+      if (page && joined.length > AI_PAGE_MAX) { pages.push(page); page = c; }
+      else page = joined;
+    });
+    if (page) pages.push(page);
+    return pages.length ? pages : [""];
+  }
+  // 답변이 바뀌었을 때만 페이지를 새로 나누고, 새 답변은 1페이지부터 시작
+  function getAiQaPages() {
+    const body = formatAnswerForGlasses(aiQaState.answer || "");
+    if (body !== aiQaPagesSrc) {
+      aiQaPagesSrc = body;
+      aiQaPages = paginateAnswerForGlasses(body);
+      aiQaPageIndex = 0;
+    }
+    return aiQaPages;
+  }
   function pushAiQaToGlasses() {
     if (!window.G2 || !window.G2.isConnected()) return;
     const t = activeTopic();
@@ -1971,11 +2032,15 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
     const s = sit.sentences[cursor];
 
     if (aiQaState.status === "answered") {
-      const body = formatAnswerForGlasses(aiQaState.answer || "");
-      console.log(`[G2 answer] full answer, chars=${body.length}`);
-      window.G2.show(`[AI 답변 · 2번: 원문 복귀]\n${body}`, true);
+      const pages = getAiQaPages();
+      const n = pages.length;
+      const p = Math.min(aiQaPageIndex, n - 1);
+      console.log(`[G2 answer] page ${p + 1}/${n}, chars=${pages[p].length}`);
+      window.G2.show(`[AI 답변 ${p + 1}/${n} · ${cursor + 1}번 문장]\n${pages[p]}`, true);
       return;
     }
+    // 답변 전 상태(듣기/생각 중)로 돌아가면 다음 답변은 1페이지부터 다시 나눔
+    aiQaPagesSrc = null;
 
     const lines = glassesSentenceText(t, sit, s, cursor).split("\n");
     let head = lines[0];
@@ -3221,7 +3286,11 @@ async function sendText(text) {
     } else if (typeof bridge.updatePageContainer === "function") {
       await withTimeout(bridge.updatePageContainer(makePayload(text)), 2500);
     }
-  } catch (e) { console.warn(`G2 화면 전송 실패 (${text.length}자):`, e); }
+  } catch (e) {
+    console.warn(`G2 화면 전송 실패 (${text.length}자):`, e);
+    const el = document.getElementById("status");
+    if (el) el.textContent = `[주의] 안경 화면 전송 실패 (${text.length}자). 다시 시도해 주세요.`;
+  }
 }
 
 (async () => {
