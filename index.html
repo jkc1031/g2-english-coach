@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.56</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.57</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.56</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.57</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -1284,9 +1284,13 @@
   function currentSpeakTexts(s) {
     if (!s) return [];
     if (s.dialogue && s.dialogue.length) {
-      return s.dialogue.map((item) => item && item.en).filter(Boolean);
+      return s.dialogue.map((item) => item && stripChunk(item.en)).filter(Boolean);
     }
-    return [s.en];
+    return [stripChunk(s.en)];
+  }
+  // 청크 슬래시( " / " )는 소리로 읽지 않도록 제거 (화면 표시에는 그대로 둠)
+  function stripChunk(t) {
+    return String(t || "").replace(/\s+\/\s+/g, " ").replace(/\s+/g, " ").trim();
   }
   // 문장 위치(상황+번호)가 바뀔 때만 한 번 읽습니다. 가리기/표시 방식 변경에는 다시 읽지 않습니다.
   function maybeSpeakCurrent(sit) {
@@ -2750,6 +2754,13 @@ ${levelSpecificPrompt}
      2) need to + 동사원형 = ~해야 한다 (need to finish: 끝내야 한다) (2번 대화 분석)
      3) Almost there = 거의 다 왔다/다 끝났다 (3번 대화 분석)
      4) Let's wrap it up = 이제 슬슬 마무리하자 (4번 대화 분석)
+5. [★청크 리딩 규칙 (학습 문장 전용: 영어 en, 한글 ko 모두 적용)★]:
+   - en과 ko 모두 의미 덩어리(청크) 사이에 ' / ' (슬래시, 앞뒤 공백 한 칸씩)를 넣는다.
+   - 청크는 영어 어순 그대로 앞에서부터 끊는다. 한 청크는 보통 2~4단어.
+   - 한 문장당 청크는 3~5개. 슬래시 외 다른 기호(괄호, 화살표 등) 추가 금지. 단어 중간에 슬래시 넣기 금지.
+   - 예) en: "It is cold / outside, / so please go home soon."
+     ko: "밖이 추워요 / 그러니까 제발 집에 가세요 곧."
+   - en과 ko의 청크 개수와 순서는 서로 대응되게 맞춘다.
 
 각 항목마다 반드시 아래 JSON 구조로 ${count}개 세트를 배열로 반환하라:
 [
