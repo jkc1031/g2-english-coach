@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.57</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.58</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.57</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.58</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -3265,12 +3265,56 @@ async function connect() {
   return bridge;
 }
 
+// [v1.1.58] 안경 한 줄 폭 65칸 고정 (한글·전각 2칸, 영문·숫자·기호 1칸). navi 앱과 동일한 폭 계산/띄어쓰기 줄바꿈
+const GLASS_WRAP_CHARS = 65;
+function glassTextWidth(str) {
+  let n = 0;
+  for (let i = 0; i < str.length; i++) n += str.charCodeAt(i) > 127 ? 2 : 1;
+  return n;
+}
+// 한 단어가 65칸보다 길 때만 폭 기준으로 강제 분할
+function glassSliceWord(word, maxUnits) {
+  const parts = [];
+  let cur = "", curW = 0;
+  for (let i = 0; i < word.length; i++) {
+    const ch = word.charAt(i);
+    const w = word.charCodeAt(i) > 127 ? 2 : 1;
+    if (curW + w > maxUnits) { parts.push(cur); cur = ""; curW = 0; }
+    cur += ch; curW += w;
+  }
+  return { parts, rest: cur };
+}
+function wrapGlassLines(rawText, maxUnits = GLASS_WRAP_CHARS) {
+  const result = [];
+  const paragraphs = String(rawText || "").split("\n");
+  for (const paragraph of paragraphs) {
+    if (glassTextWidth(paragraph) <= maxUnits) { result.push(paragraph); continue; }
+    const indent = paragraph.match(/^\s*/)[0];
+    const words = paragraph.slice(indent.length).split(" ").filter(w => w.length > 0);
+    let line = indent;
+    for (const word of words) {
+      if (glassTextWidth(word) > maxUnits) {
+        if (line.trim()) result.push(line);
+        const sl = glassSliceWord(word, maxUnits);
+        sl.parts.forEach(part => result.push(part));
+        line = sl.rest;
+        continue;
+      }
+      const cand = line.trim() ? line + " " + word : line + word;
+      if (glassTextWidth(cand) <= maxUnits) { line = cand; }
+      else { result.push(line); line = word; }
+    }
+    if (line.trim()) result.push(line);
+  }
+  return result.join("\n");
+}
 let pendingText = null, sending = false, lastSentAt = 0;
 function show(text, force = false) {
   if (!bridge) return;
-  if (!force && text === lastShown) return;
-  lastShown = text;
-  pendingText = text;
+  const wrapped = wrapGlassLines(text);
+  if (!force && wrapped === lastShown) return;
+  lastShown = wrapped;
+  pendingText = wrapped;
   flushShow();
 }
 async function flushShow() {
