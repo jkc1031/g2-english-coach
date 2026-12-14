@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.58</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.61</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.58</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.61</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -313,7 +313,10 @@
         <option value="고급">고급 (원어민 관용구/위트)</option>
       </select>
       <button id="btnAddTopic" class="primary">+ 상황 추가</button>
+      <button id="btnVoiceReg" style="white-space:nowrap" title="말한 내용을 주제 '음성' 아래 상황으로 자동 추가">🎙️ 음성등록</button>
     </div>
+    <div id="voiceRegMsg" style="font-size:12px;color:#7fd3a0;min-height:16px;margin-bottom:6px;white-space:pre-wrap;word-break:break-word"></div>
+    <button id="btnVoiceUndo" style="display:none;font-size:12px;margin-bottom:8px">↩️ 방금 추가 취소</button>
     <div style="font-size:11px;color:var(--sub);margin-bottom:10px">💡 아래 목록에서 주제를 클릭하면 주제가 자동 입력되어 상황만 바로 추가 가능합니다.</div>
     <div id="topicList"></div>
   </section>
@@ -574,7 +577,7 @@
             <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px">
               <div style="flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-weight:600">
                 <span class="tree-sit-prefix">└</span>
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📍 ${escapeHtml(sit.title)}</span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:normal;word-break:break-word">📍 ${escapeHtml(sit.title)}</span>
               </div>
               <button class="st-del btn-del-sit" title="이 상황 삭제" style="padding:2px 6px;font-size:11px;flex-shrink:0">×</button>
             </div>
@@ -2937,6 +2940,138 @@ ${levelSpecificPrompt}
 
   // ---------- 이벤트 리스너 바인딩 ----------
   $("btnAddTopic").onclick = addTopicOrSituation;
+
+  // [v1.1.59] 음성등록: 말한 내용 전체를 주제 '음성' 아래 상황 이름으로 자동 추가 (1/3: 인식 + 상황 추가)
+  const VOICE_TOPIC_NAME = "음성";
+  let voiceRec = null, voiceRecActive = false, voiceFinal = "", voiceLastErr = "";
+  let voiceSilenceTimer = null;
+  const VOICE_SILENCE_MS = 3000; // 말이 끝나고 이 시간(3초) 동안 조용하면 자동으로 듣기 종료
+  function armVoiceSilenceTimer() {
+    if (voiceSilenceTimer) clearTimeout(voiceSilenceTimer);
+    voiceSilenceTimer = setTimeout(() => {
+      voiceSilenceTimer = null;
+      if (voiceRecActive && voiceRec) voiceRec.stop();
+    }, VOICE_SILENCE_MS);
+  }
+  function clearVoiceSilenceTimer() {
+    if (voiceSilenceTimer) { clearTimeout(voiceSilenceTimer); voiceSilenceTimer = null; }
+  }
+  function setVoiceRegMsg(msg) { const el = $("voiceRegMsg"); if (el) el.textContent = msg; }
+  function setVoiceRegBtn(on) {
+    const b = $("btnVoiceReg"); if (!b) return;
+    b.textContent = on ? "⏹ 듣는 중 (눌러서 끝내기)" : "🎙️ 음성등록";
+    b.style.background = on ? "#dc2626" : "";
+    b.style.color = on ? "#fff" : "";
+  }
+  let lastVoiceAdd = null;
+  // 방금 음성등록으로 만든 상황/문장을 되돌림 (새로 만든 상황이면 상황 삭제, 기존 상황이면 추가된 문장만 삭제)
+  function undoLastVoiceAdd() {
+    const L = lastVoiceAdd;
+    if (!L) return;
+    const t = state.topics.find(x => x.id === L.topicId);
+    if (t) {
+      if (L.createdSituation) {
+        t.situations = t.situations.filter(x => x.id !== L.situationId);
+      } else {
+        const sit = t.situations.find(x => x.id === L.situationId);
+        if (sit) sit.sentences = (sit.sentences || []).filter(x => !L.addedRefs.includes(x));
+      }
+      if (L.createdTopic && t.situations.length === 0) {
+        state.topics = state.topics.filter(x => x.id !== L.topicId);
+      }
+    }
+    state.activeSituationId = null;
+    cursor = 0;
+    r1ShowDetail = false;
+    lastVoiceAdd = null;
+    if ($("btnVoiceUndo")) $("btnVoiceUndo").style.display = "none";
+    save(); refreshAll();
+    setVoiceRegMsg("↩️ 방금 추가한 내용을 취소했습니다.");
+  }
+  function startVoiceRegister() {
+    if (voiceRecActive) { if (voiceRec) voiceRec.stop(); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { setVoiceRegMsg("이 브라우저는 음성 인식을 지원하지 않습니다. 크롬에서 열어 주세요."); return; }
+    voiceFinal = ""; voiceLastErr = "";
+    if ($("btnVoiceUndo")) $("btnVoiceUndo").style.display = "none";
+    const rec = new SR();
+    rec.lang = "ko-KR";
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const txt = e.results[i][0].transcript;
+        if (e.results[i].isFinal) voiceFinal += txt; else interim += txt;
+      }
+      setVoiceRegMsg("🎤 " + (voiceFinal + interim).trim());
+      armVoiceSilenceTimer(); // 새 말이 들어올 때마다 3초 무음 기준 다시 시작
+    };
+    rec.onerror = (e) => {
+      voiceLastErr = e.error === "not-allowed"
+        ? "마이크 권한이 막혀 있습니다. 브라우저 설정에서 허용해 주세요."
+        : "음성 인식 오류: " + e.error;
+      setVoiceRegMsg(voiceLastErr);
+    };
+    rec.onend = () => {
+      clearVoiceSilenceTimer();
+      voiceRecActive = false; setVoiceRegBtn(false);
+      const text = voiceFinal.trim();
+      if (!text) { if (!voiceLastErr) setVoiceRegMsg("말이 인식되지 않았습니다. 다시 눌러 말해 주세요."); return; }
+      registerVoiceSituation(text);
+    };
+    voiceRec = rec; voiceRecActive = true; setVoiceRegBtn(true);
+    setVoiceRegMsg("말씀해 주세요... (3초 조용하면 자동으로 끝나요)");
+    try { rec.start(); }
+    catch (err) { clearVoiceSilenceTimer(); voiceRecActive = false; setVoiceRegBtn(false); setVoiceRegMsg("시작 실패: " + err.message); }
+  }
+  // 인식된 전체 문장을 상황 이름으로 사용 (자르지 않음). 난이도는 상황실의 선택값을 그대로 사용
+  async function registerVoiceSituation(sitTitle) {
+    const level = $("newLevel").value;
+    let t = state.topics.find(x => x.name.trim().toLowerCase() === VOICE_TOPIC_NAME.toLowerCase());
+    let createdTopic = false, createdSituation = false;
+    if (!t) {
+      t = { id: uid(), name: VOICE_TOPIC_NAME, collapsed: false, situations: [] };
+      state.topics.unshift(t);
+      createdTopic = true;
+    }
+    t.collapsed = false;
+    let sit = t.situations.find(x => x.title.trim().toLowerCase() === sitTitle.toLowerCase() && (x.level || "중급") === level);
+    const existed = !!sit;
+    if (!sit) {
+      sit = { id: uid(), title: sitTitle, level, sentences: [] };
+      t.situations.push(sit);
+      createdSituation = true;
+    }
+    state.activeTopicId = t.id;
+    state.activeSituationId = sit.id;
+    cursor = 0;
+    r1ShowDetail = false;
+    save(); refreshAll();
+    const label = `${VOICE_TOPIC_NAME} > ${sitTitle} [${level}]`;
+    setVoiceRegMsg(existed ? `이미 있는 상황을 선택했습니다: ${label}` : `✅ 상황 추가됨: ${label}`);
+
+    // 2/3: 기존 ➕ 문장 추가 기능을 자동 실행 (같은 상황이면 기존 문장과 중복되지 않게 생성)
+    if (busy) {
+      setVoiceRegMsg(`✅ 상황은 준비됨: ${label} (지금 다른 문장을 만드는 중이라, 잠시 후 ➕ 문장 추가를 눌러 주세요)`);
+      return;
+    }
+    const before = (sit.sentences || []).length;
+    setVoiceRegMsg(`⏳ 문장 만드는 중: ${label}`);
+    await generate(true);
+    const cur = t.situations.find(x => x.id === sit.id) || sit;
+    const addedRefs = (cur.sentences || []).slice(before);
+    const added = addedRefs.length;
+    lastVoiceAdd = { topicId: t.id, situationId: sit.id, createdTopic, createdSituation, addedRefs };
+    if ($("btnVoiceUndo")) $("btnVoiceUndo").style.display = "inline-block";
+    if (added > 0) {
+      setVoiceRegMsg(`✅ ${VOICE_TOPIC_NAME} > ${sitTitle} [${level}] 문장 ${added}개 추가됨`);
+    } else {
+      setVoiceRegMsg(`⚠️ 문장이 추가되지 않았습니다: ${label}. API 키나 네트워크를 확인하고 ➕ 문장 추가를 다시 눌러 주세요.`);
+    }
+  }
+  $("btnVoiceReg").onclick = startVoiceRegister;
+  if ($("btnVoiceUndo")) $("btnVoiceUndo").onclick = undoLastVoiceAdd;
   $("newTopic").onkeydown = e => { if (e.key === "Enter") addTopicOrSituation(); };
   $("newSituation").onkeydown = e => { if (e.key === "Enter") addTopicOrSituation(); };
   $("btnNewTopicReset").onclick = () => {
