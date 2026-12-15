@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.59</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.60</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.59</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.60</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -1516,7 +1516,7 @@
         popupContent = `
           <div style="font-size:11px;color:#cbd5e1;margin-bottom:4px;font-weight:600">❓ 질문: "${escapeHtml(aiQaState.question)}"</div>
           <div style="font-size:13px;color:#4dff9a;font-weight:600;line-height:1.45;white-space:pre-wrap">${escapeHtml(aiQaState.answer)}</div>
-          <div style="margin-top:6px;font-size:10px;color:#64748b">💍 R1 링 1번 터치 또는 [닫기 ✕] 클릭 시 복귀</div>
+          <div style="margin-top:6px;font-size:10px;color:#64748b">💍 R1 링 길게 누르면 원문 복귀 · 2번 탭 이전 페이지 · [닫기 ✕]</div>
         `;
       }
 
@@ -1820,14 +1820,15 @@
   function handleR1DoubleTap() {
     if (aiQaState.active) {
       // [v1.1.56] 2번: 중간 페이지면 직전 페이지 / 첫 페이지와 마지막 페이지면 원문 복귀
+      // [v1.1.60] 2번: 답변 카드 안에서는 전 페이지로만 이동 (원문 복귀는 롱프레스 담당)
       if (aiQaState.status === 'answered') {
         const n = getAiQaPages().length;
-        const p = Math.min(aiQaPageIndex, n - 1);
-        if (p > 0 && p < n - 1) {
-          aiQaPageIndex = p - 1;
+        if (n > 1) {
+          const p = Math.min(aiQaPageIndex, n - 1);
+          aiQaPageIndex = (p === 0) ? n - 1 : p - 1; // 첫 페이지 2번 -> 맨 뒤 페이지
           pushAiQaToGlasses();
-          return;
         }
+        return; // 한 페이지뿐이면 제자리
       }
       closeAiQaOverlay();
       return;
@@ -1967,7 +1968,7 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
   // [v1.1.25] 안경 AI 모드
   // - 듣는 중/분석 중: 기존 원문 화면 유지, 최상단 헤더 끝에 상태만 덧붙임
   // - 답변 완료: 답변 전용 페이지 (길면 여러 페이지로 나눔)
-  //   · 1번 터치: 다음 페이지 (마지막 페이지에서는 무시)
+  //   · 1번 터치: 다음 페이지 (마지막 페이지에서는 첫 페이지로)
   //   · 2번 터치: 원문 페이지로 복귀
   // [v1.1.25] 원문 페이지와 같은 방식: 글자 단위 강제 줄바꿈 없이 문단 줄바꿈만 유지하고, 넘치면 안경 기본 스크롤 사용
   function formatAnswerForGlasses(text) {
@@ -2284,7 +2285,7 @@ ${sentenceContext}
     } catch (err) {
       console.error("[askGeminiWithAudioChunks error]", err);
       aiQaState.status = "answered";
-      aiQaState.answer = `음성 답변 실패: ${err.message || '네트워크 오류'}\n(1번 터치 시 복귀)`;
+      aiQaState.answer = `음성 답변 실패: ${err.message || '네트워크 오류'}\n(링을 길게 누르면 원문으로 돌아갑니다)`;
       renderHud();
       pushAiQaToGlasses();
     }
@@ -2299,6 +2300,12 @@ ${sentenceContext}
     }
     lastLongPressTime = now;
     clearQaAutoCloseTimer();
+
+    // [v1.1.60] 답변 카드 상태에서 롱프레스 = 원문 학습 화면으로 복귀 (새 질문은 원문 상태에서 롱프레스)
+    if (aiQaState.active && aiQaState.status === 'answered') {
+      closeAiQaOverlay();
+      return;
+    }
 
     // 💡 [Stuck 원천 방어]: 이미 Q&A가 활성이더라도 답변 완료(answered) 상태이거나
     // 이전에 닫히지 않고 남아있던 경우 강제로 깨끗이 정리하고 새 질문 세션을 시작!
@@ -2368,7 +2375,7 @@ ${sentenceContext}
     } else {
       // 아무 말도 하지 않고 손만 뗀 경우
       aiQaState.status = "answered";
-      aiQaState.answer = "소리가 들리지 않았어요. 링을 누른 채 크게 말해 주세요.\n(링을 1번 터치하면 원래 문장으로 돌아갑니다)";
+      aiQaState.answer = "소리가 들리지 않았어요. 링을 누른 채 크게 말해 주세요.\n(링을 길게 누르면 원래 문장으로 돌아갑니다)";
       g2AudioChunks = [];
       renderHud();
       pushAiQaToGlasses();
