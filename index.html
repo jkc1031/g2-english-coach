@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.60</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.61</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.60</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.61</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -2053,13 +2053,14 @@ ${refHint ? refHint + "\n\n" : ""}[학습자의 음성 질문]
     // 답변 전 상태(듣기/생각 중)로 돌아가면 다음 답변은 1페이지부터 다시 나눔
     aiQaPagesSrc = null;
 
+    // [v1.1.61] 듣는 중/답변 만드는 중: 맨 위 제목 줄을 상태 문구로 대체 (줄 추가 없음), 본문은 전체 유지
     const lines = glassesSentenceText(t, sit, s, cursor).split("\n");
     let head = lines[0];
     if (aiQaState.status === "listening") {
       const on = Math.round(Math.max(0, Math.min(1, g2MicLevel)) * 8);
-      head += ` [마이크 입력중..] ${"|".repeat(on)}${".".repeat(8 - on)}`;
+      head = `🎙️ 듣는 중 (손을 떼면 전송) ${"|".repeat(on)}${".".repeat(8 - on)}`;
     } else if (aiQaState.status === "thinking") {
-      head += " [AI 분석 중..]";
+      head = "🤔 답변 만드는 중...";
     }
     window.G2.show([head, ...lines.slice(1)].join("\n"));
   }
