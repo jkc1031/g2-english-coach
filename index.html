@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Even G2 실전 영어 회화 코치 v1.1.61</title>
+<title>Even G2 실전 영어 회화 코치 v1.1.62</title>
 <style>
   :root { --bg:#0b0e14; --card:#151922; --line:#263040; --txt:#e5e9f0; --sub:#8b96a8; --acc:#34d399; --warn:#f87171; }
   * { box-sizing: border-box; }
@@ -148,7 +148,7 @@
 </head>
 <body>
 <header>
-  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.61</span></h1>
+  <h1>G2 English Coach <span id="appVersionBadge" style="font-size:0.75em;font-weight:normal;opacity:0.7">v1.1.62</span></h1>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="batteryBadge" title="이븐 G2 안경 배터리" style="font-size:12px;font-weight:700;color:#94a3b8;padding:6px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap">🔋 --%</span>
     <button id="btnMicHeader" style="font-size:12px;padding:6px 10px;background:#1e1b4b;border:1px solid #6366f1;color:#c7d2fe;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:700" title="이븐 G2 안경 마이크로 R1 링 음성 질문을 합니다">
@@ -1624,6 +1624,11 @@
     }
   }
 
+  // [v1.1.62] 안경 제목 줄의 상황 이름: 공백 포함 20자까지 표시, 초과분은 .. 로 표시
+  function glassSitTitle(title) {
+    const chars = Array.from(String(title || ""));
+    return chars.length > 20 ? chars.slice(0, 20).join("") + ".." : chars.join("");
+  }
   // 배터리 문구 래퍼: 모듈 스크립트 함수는 여기서 직접 보이지 않으므로 window 경유 + 안전 호출
   function batteryTagSafe() {
     try { return typeof window.glassesBatteryTag === "function" ? window.glassesBatteryTag() : ""; } catch (e) { return ""; }
@@ -1647,7 +1652,7 @@
       });
 
       return [
-        `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${batteryTagSafe()}]`,
+        `[${t.name} > ${glassSitTitle(sit.title)}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${batteryTagSafe()}]`,
         ...dialLines,
         tipBlock
       ].filter(Boolean).join("\n");
@@ -1671,7 +1676,7 @@
     });
 
     return [
-      `[${t.name} > ${sit.title}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${batteryTagSafe()}]`,
+      `[${t.name} > ${glassSitTitle(sit.title)}${sit.level ? `(${sit.level})` : ''} · ${idx + 1}/${sit.sentences.length}${batteryTagSafe()}]`,
       triggerLine,
       ...bodyLines,
       "---",
